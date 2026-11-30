@@ -30,7 +30,7 @@ export async function historicoDaTarefa(tarefaId: string): Promise<{ eventos: Ev
     for (const p of (ps as { id: string; nome: string }[] | null) ?? []) nomes.set(p.id, p.nome);
   }
   return {
-    eventos: linhas.map((l) => ({ id: l.id, campo: l.campo, de: l.de, para: l.para, motivo: l.motivo, detalhe: l.detalhe, autor: l.autor_id ? nomes.get(l.autor_id) ?? null : null, quando: l.created_at })),
+    eventos: linhas.map((l) => ({ id: l.id, campo: l.campo, de: l.de, para: l.para, motivo: l.motivo, detalhe: l.detalhe, autor: l.autor_id ? nomes.get(l.autor_id) ?? null : null, quando: l.created_at, meu: l.campo === "comentario" && l.autor_id === user.id })),
   };
 }
 
@@ -79,4 +79,33 @@ export async function comentarTarefa(tarefaId: string, texto: string): Promise<{
     // ignora
   }
   return { ok: true };
+}
+
+/** Edita o próprio comentário. A hora da edição fica em `para`, para a linha do tempo mostrar "editado". Não avisa de novo. */
+export async function editarComentario(eventoId: string, texto: string): Promise<{ ok?: boolean; erro?: string }> {
+  const supabase = await criarClienteServidor();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erro: "Sessão expirada. Entre novamente." };
+
+  const limpo = texto.trim();
+  if (!limpo) return { erro: "O comentário não pode ficar vazio." };
+  if (limpo.length > MAX_COMENTARIO) return { erro: `Comentário muito longo (máx. ${MAX_COMENTARIO}).` };
+  if (!servicoDisponivel()) return { erro: "Comentários indisponíveis no momento." };
+
+  // Leitura pela RLS (só quem enxerga o card); só o autor edita.
+  const { data } = await supabase.from("tarefa_historico").select("autor_id, campo, detalhe").eq("id", eventoId).maybeSingle();
+  const atual = data as { autor_id: string | null; campo: string; detalhe: string | null } | null;
+  if (!atual || atual.campo !== "comentario") return { erro: "Comentário não encontrado." };
+  if (atual.autor_id !== user.id) return { erro: "Só quem escreveu o comentário pode editá-lo." };
+  if (atual.detalhe === limpo) return { ok: true };
+
+  const { error } = await criarClienteAdmin()
+    .from("tarefa_historico")
+    .update({ detalhe: limpo, para: new Date().toISOString() })
+    .eq("id", eventoId)
+    .eq("autor_id", user.id)
+    .eq("campo", "comentario");
+  return error ? { erro: "Não foi possível salvar a edição. Tente novamente." } : { ok: true };
 }

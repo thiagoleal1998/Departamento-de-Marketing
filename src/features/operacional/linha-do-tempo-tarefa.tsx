@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarClock, Flag, History, Loader2, MessageSquare, Plus, Send, Tag, UserRound } from "lucide-react";
-import { comentarTarefa, historicoDaTarefa } from "./historico-actions";
+import { ArrowRight, CalendarClock, Flag, History, Loader2, MessageSquare, Pencil, Plus, Send, Tag, UserRound } from "lucide-react";
+import { comentarTarefa, editarComentario, historicoDaTarefa } from "./historico-actions";
 import { MAX_COMENTARIO, rotuloMotivo, type EventoTarefa } from "./historico-tipos";
 import { formatarData, formatarDataHora, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ interface Linha {
   motivo?: string | null;
   detalhe?: string | null;
   comentario?: string | null;
+  editadoEm?: string | null;
+  meu?: boolean;
   autor: string | null;
   quando: string;
 }
@@ -28,7 +30,7 @@ function descrever(e: EventoTarefa): Linha {
   const base = { chave: e.id, autor: e.autor, quando: e.quando, detalhe: e.detalhe };
   switch (e.campo) {
     case "comentario":
-      return { ...base, detalhe: null, comentario: e.detalhe, icone: MessageSquare, cor: "bg-blue-600", titulo: <><b>{e.autor ?? "Alguém"}</b> comentou</> };
+      return { ...base, detalhe: null, comentario: e.detalhe, editadoEm: e.para, meu: e.meu, icone: MessageSquare, cor: "bg-blue-600", titulo: <><b>{e.autor ?? "Alguém"}</b> comentou</> };
     case "criada":
       return { ...base, icone: Plus, cor: "bg-emerald-500", titulo: "Tarefa criada" };
     case "status":
@@ -79,7 +81,10 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [enviados, setEnviados] = useState(0); // recarrega a lista depois de comentar
+  const [enviados, setEnviados] = useState(0); // recarrega a lista depois de comentar ou editar
+  const [edicao, setEdicao] = useState<{ id: string; texto: string } | null>(null);
+  const [erroEdicao, setErroEdicao] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -101,6 +106,19 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
     setEnviando(false);
     if ("erro" in r && r.erro) return setErro(r.erro);
     setTexto("");
+    setEnviados((n) => n + 1);
+  }
+
+  async function salvarEdicao() {
+    if (!edicao || salvando || !edicao.texto.trim()) return;
+    setErroEdicao(null);
+    setSalvando(true);
+    const r = await editarComentario(edicao.id, edicao.texto).catch(() => ({ erro: "Não foi possível salvar a edição. Tente novamente." }));
+    setSalvando(false);
+    if ("erro" in r && r.erro) return setErroEdicao(r.erro);
+    const { id, texto: novo } = edicao;
+    setEventos((lista) => lista?.map((e) => (e.id === id ? { ...e, detalhe: novo.trim() } : e)) ?? lista);
+    setEdicao(null);
     setEnviados((n) => n + 1);
   }
 
@@ -162,11 +180,56 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
                     <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">Motivo: {l.motivo}</span>
                   </p>
                 ) : null}
-                {l.comentario ? <TextoComLinks texto={l.comentario} className="mt-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm" /> : null}
+                {edicao?.id === l.chave ? (
+                  <div className="mt-1 space-y-1.5">
+                    <Textarea
+                      value={edicao.texto}
+                      onChange={(e) => setEdicao({ id: l.chave, texto: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.stopPropagation(); // sai só da edição, sem fechar o card
+                          setEdicao(null);
+                        } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          void salvarEdicao();
+                        }
+                      }}
+                      autoFocus
+                      autoAjustar
+                      rows={2}
+                      maxLength={MAX_COMENTARIO}
+                      aria-label="Editar comentário"
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button type="button" size="sm" onClick={() => void salvarEdicao()} disabled={salvando || !edicao.texto.trim()}>
+                        {salvando ? <Loader2 className="size-4 animate-spin" /> : null} Salvar comentário
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setEdicao(null)} disabled={salvando}>
+                        Cancelar
+                      </Button>
+                    </div>
+                    {erroEdicao ? <p className="text-xs text-destructive">{erroEdicao}</p> : null}
+                  </div>
+                ) : l.comentario ? (
+                  <TextoComLinks texto={l.comentario} className="mt-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm" />
+                ) : null}
                 {l.detalhe ? <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">“{l.detalhe}”</p> : null}
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {formatarDataHora(l.quando)}
                   {l.autor && !l.comentario ? ` · ${l.autor}` : ""}
+                  {l.editadoEm && l.comentario ? ` · editado em ${formatarDataHora(l.editadoEm)}` : ""}
+                  {l.meu && edicao?.id !== l.chave ? (
+                    <button
+                      type="button"
+                      className="ml-2 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      onClick={() => {
+                        setErroEdicao(null);
+                        setEdicao({ id: l.chave, texto: l.comentario ?? "" });
+                      }}
+                    >
+                      <Pencil className="size-3" aria-hidden /> Editar
+                    </button>
+                  ) : null}
                 </p>
               </li>
             );

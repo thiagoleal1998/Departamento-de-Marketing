@@ -17,4 +17,6 @@ export interface EventoTarefa {
   detalhe: string | null;
   autor: string | null;
   quando: string;
+  /** Comentário escrito por quem está vendo (pode editar). */
+  meu?: boolean;
 }

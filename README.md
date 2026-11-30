@@ -197,6 +197,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.82.0** | Tarefas: quem escreveu pode **editar o comentário**; a linha do tempo mostra quando foi editado |
 | **1.81.0** | Tarefas: **comentários** no card, exibidos na linha do tempo, com aviso para responsável e colaborador |
 | **1.80.0** | Tarefas: status **Suspenso** e **Cancelado**, com motivo obrigatório e prova opcional de quem solicitou (migration 0097) |
 | **1.79.0** | Calendário geral recebe sozinho os **treinamentos online para agências** da planilha (rotina diária e ao abrir o calendário), com a etiqueta **Treinamento Agentes** escrita no calendário |
