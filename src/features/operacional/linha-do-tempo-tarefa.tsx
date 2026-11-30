@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarClock, Flag, History, Loader2, Plus, Tag, UserRound } from "lucide-react";
-import { historicoDaTarefa } from "./historico-actions";
-import { rotuloMotivo, type EventoTarefa } from "./historico-tipos";
+import { ArrowRight, CalendarClock, Flag, History, Loader2, MessageSquare, Plus, Send, Tag, UserRound } from "lucide-react";
+import { comentarTarefa, historicoDaTarefa } from "./historico-actions";
+import { MAX_COMENTARIO, rotuloMotivo, type EventoTarefa } from "./historico-tipos";
 import { formatarData, formatarDataHora, cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { TextoComLinks } from "@/features/chat/texto-com-links";
 
 const dash = (v: string | null) => (v && v.trim() ? v : "—");
 
@@ -15,6 +18,7 @@ interface Linha {
   titulo: React.ReactNode;
   motivo?: string | null;
   detalhe?: string | null;
+  comentario?: string | null;
   autor: string | null;
   quando: string;
 }
@@ -23,6 +27,8 @@ interface Linha {
 function descrever(e: EventoTarefa): Linha {
   const base = { chave: e.id, autor: e.autor, quando: e.quando, detalhe: e.detalhe };
   switch (e.campo) {
+    case "comentario":
+      return { ...base, detalhe: null, comentario: e.detalhe, icone: MessageSquare, cor: "bg-blue-600", titulo: <><b>{e.autor ?? "Alguém"}</b> comentou</> };
     case "criada":
       return { ...base, icone: Plus, cor: "bg-emerald-500", titulo: "Tarefa criada" };
     case "status":
@@ -64,12 +70,16 @@ function descrever(e: EventoTarefa): Linha {
 }
 
 /**
- * Linha do tempo do card: o que mudou, quando, por quem e por quê (o motivo vem da lista escolhida ao mudar o prazo).
+ * Linha do tempo do card: comentários e o que mudou, quando, por quem e por quê (o motivo vem da lista escolhida ao mudar o prazo).
  * `versao` muda depois de cada salvamento, para recarregar.
  */
 export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: string; criadaEm: string | null; versao: number }) {
   const [eventos, setEventos] = useState<EventoTarefa[] | null>(null);
   const [semTabela, setSemTabela] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [enviados, setEnviados] = useState(0); // recarrega a lista depois de comentar
 
   useEffect(() => {
     let vivo = true;
@@ -81,7 +91,18 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
     return () => {
       vivo = false;
     };
-  }, [tarefaId, versao]);
+  }, [tarefaId, versao, enviados]);
+
+  async function comentar() {
+    if (enviando || !texto.trim()) return;
+    setErro(null);
+    setEnviando(true);
+    const r = await comentarTarefa(tarefaId, texto).catch(() => ({ erro: "Não foi possível salvar o comentário. Tente novamente." }));
+    setEnviando(false);
+    if ("erro" in r && r.erro) return setErro(r.erro);
+    setTexto("");
+    setEnviados((n) => n + 1);
+  }
 
   const linhas = (eventos ?? []).map(descrever);
   // Tarefas antigas não têm o registro de criação: mostra a data de criação no fim.
@@ -93,6 +114,31 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <History className="size-4 text-muted-foreground" /> Linha do tempo
       </h3>
+      {semTabela ? null : (
+        <div className="space-y-1.5">
+          <div className="flex items-end gap-2">
+            <Textarea
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void comentar();
+                }
+              }}
+              autoAjustar
+              rows={2}
+              maxLength={MAX_COMENTARIO}
+              placeholder="Escreva um comentário… (Enter envia, Shift+Enter quebra a linha)"
+              aria-label="Novo comentário"
+            />
+            <Button type="button" onClick={() => void comentar()} disabled={enviando || !texto.trim()} aria-label="Comentar">
+              {enviando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            </Button>
+          </div>
+          {erro ? <p className="text-xs text-destructive">{erro}</p> : null}
+        </div>
+      )}
       {eventos === null ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> Carregando…
@@ -100,7 +146,7 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
       ) : semTabela ? (
         <p className="text-xs text-muted-foreground">O histórico das tarefas ainda não foi ativado no banco (falta rodar a migration 0087).</p>
       ) : linhas.length === 0 && !mostrarCriacao ? (
-        <p className="text-xs text-muted-foreground">Nenhuma alteração registrada ainda. As mudanças de status, prazo (com o motivo), responsável e outras aparecem aqui.</p>
+        <p className="text-xs text-muted-foreground">Nenhuma alteração registrada ainda. Os comentários e as mudanças de status, prazo (com o motivo), responsável e outras aparecem aqui.</p>
       ) : (
         <ol className="relative space-y-4 border-l pl-5">
           {linhas.map((l) => {
@@ -116,10 +162,11 @@ export function LinhaDoTempoTarefa({ tarefaId, criadaEm, versao }: { tarefaId: s
                     <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">Motivo: {l.motivo}</span>
                   </p>
                 ) : null}
+                {l.comentario ? <TextoComLinks texto={l.comentario} className="mt-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm" /> : null}
                 {l.detalhe ? <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">“{l.detalhe}”</p> : null}
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {formatarDataHora(l.quando)}
-                  {l.autor ? ` · ${l.autor}` : ""}
+                  {l.autor && !l.comentario ? ` · ${l.autor}` : ""}
                 </p>
               </li>
             );
