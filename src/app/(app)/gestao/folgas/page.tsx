@@ -61,6 +61,8 @@ export default async function FolgasPage() {
     pessoas = (p as { id: string; nome: string }[] | null) ?? [];
   }
 
+  const { data: extras } = lideranca ? await supabase.from("feriados_extras").select("data").gte("data", hoje) : { data: null };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -72,7 +74,7 @@ export default async function FolgasPage() {
         }
       />
       {lideranca ? <GestaoAbas ativa="folgas" /> : null}
-      <FolgasPainel folgas={folgas} pessoas={pessoas} ausencias={ausencias} hoje={hoje} indisponivel={Boolean(error && semTabela(error.code))} podeEditar={lideranca} />
+      <FolgasPainel folgas={folgas} pessoas={pessoas} ausencias={ausencias} hoje={hoje} indisponivel={Boolean(error && semTabela(error.code))} podeEditar={lideranca} feriadosExtras={((extras as { data: string }[] | null) ?? []).map((e) => e.data)} />
     </div>
   );
 }

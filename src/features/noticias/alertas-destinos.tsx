@@ -1,4 +1,5 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, TriangleAlert } from "lucide-react";
+import Link from "@/components/shared/link";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { ofertasDoPeriodo } from "@/features/divulgacao/data";
 import { diaSemana, dataCurta, hojeSP, somarDias } from "@/features/divulgacao/tipos";
@@ -131,13 +132,29 @@ function SlideSemana({ dias, porTermo, hoje, pendente }: { dias: DiaSemana[]; po
   );
 }
 
+/** Sem destino para monitorar: o quadro explica o motivo em vez de sumir da tela. */
+function SemDestinos({ motivo }: { motivo: string }) {
+  return (
+    <section className="flex flex-col justify-center rounded-2xl border bg-card p-5 shadow-sm">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        <TriangleAlert className="size-4 text-amber-500" /> Alertas dos destinos
+      </h2>
+      <p className="mt-2 text-sm text-muted-foreground">{motivo}</p>
+      <Link href="/operacional/divulgacao" className="mt-3 text-sm font-medium text-primary hover:underline">
+        Ver a divulgação
+      </Link>
+    </section>
+  );
+}
+
 /** Notícias de risco sobre os destinos das ofertas: slide de hoje e slide da semana. */
 export async function AlertasDestinos() {
   const hoje = hojeSP();
   // O slide da semana olha para frente: de hoje até daqui a 6 dias (não mostra dias que já passaram).
   const inicio = hoje;
   const { itens, indisponivel } = await ofertasDoPeriodo(inicio, somarDias(inicio, 6));
-  if (indisponivel || itens.length === 0) return null;
+  if (indisponivel) return <SemDestinos motivo="Não foi possível ler as ofertas de divulgação agora." />;
+  if (itens.length === 0) return <SemDestinos motivo="Não há ofertas lançadas na planilha de divulgação de hoje até os próximos 6 dias." />;
 
   const supabase = await criarClienteServidor();
   const { data } = await supabase.from("landing_pages").select("nome, cidade, estado, pais").limit(1000);
@@ -168,7 +185,18 @@ export async function AlertasDestinos() {
   const unicos = new Map<string, DestinoMonitorado>();
   for (const d of dias) for (const x of d.destinos) if (!unicos.has(x.termo.toLowerCase())) unicos.set(x.termo.toLowerCase(), x);
   const resultados = await alertasDosDestinos(Array.from(unicos.values()), 24);
-  if (resultados.length === 0) return null;
+  if (resultados.length === 0) {
+    const ultima = itens[itens.length - 1].data;
+    return (
+      <SemDestinos
+        motivo={
+          pendente
+            ? "A IA que identifica os lugares estava ocupada. Atualize a página em instantes."
+            : `As ofertas lançadas até ${dataCurta(ultima)} não citam um destino específico (ex.: “TODOS”), então não há o que monitorar.`
+        }
+      />
+    );
+  }
   const porTermo = new Map(resultados.map((r) => [r.destino.termo.toLowerCase(), r]));
 
   const hojeDia = dias.find((d) => d.data === hoje);

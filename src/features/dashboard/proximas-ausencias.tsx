@@ -46,16 +46,19 @@ export async function ProximasAusencias() {
 
   const lerFolgas = (colunas: string) =>
     supabase.from("folgas").select(colunas).gte("fim", hoje).lte("inicio", limite).order("inicio", { ascending: true });
-  const [feriasR, folgasComRetorno, pessoasR] = await Promise.all([
+  const [feriasR, folgasComRetorno, pessoasR, extrasR] = await Promise.all([
     supabase.from("ferias").select("id, profile_id, inicio, fim").gte("fim", hoje).lte("inicio", limite).order("inicio", { ascending: true }),
     lerFolgas("id, profile_id, tipo, inicio, fim, retorno"),
     supabase.from("profiles").select("id, nome"),
+    supabase.from("feriados_extras").select("data").gte("data", hoje),
   ]);
   // Antes da migration 0091 não existe a coluna "retorno"; sem a 0090 não existe a tabela (o quadro mostra só as férias).
   const folgasR = folgasComRetorno.error ? await lerFolgas("id, profile_id, tipo, inicio, fim") : folgasComRetorno;
 
   const nomes = new Map(((pessoasR.data as { id: string; nome: string }[] | null) ?? []).map((p) => [p.id, p.nome]));
   const primeiro = (id: string) => (nomes.get(id) ?? "—").split(" ").slice(0, 2).join(" ");
+
+  const extras = ((extrasR.data as { data: string }[] | null) ?? []).map((e) => e.data);
 
   const lista: Ausencia[] = [
     ...((feriasR.data as { id: string; profile_id: string; inicio: string; fim: string }[] | null) ?? []).map((f) => ({
@@ -65,7 +68,7 @@ export async function ProximasAusencias() {
       rotulo: "Férias",
       inicio: f.inicio,
       fim: f.fim,
-      retorno: proximoDiaUtil(f.fim), // férias: volta no próximo dia útil
+      retorno: proximoDiaUtil(f.fim, extras), // férias: volta no próximo dia útil (sem feriado)
     })),
     ...(((folgasR.error ? [] : folgasR.data) as unknown as { id: string; profile_id: string; tipo: string; inicio: string; fim: string; retorno?: string | null }[] | null) ?? []).map((f) => ({
       chave: "o" + f.id,

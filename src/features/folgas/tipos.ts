@@ -1,3 +1,5 @@
+import { feriadosDoAno } from "@/features/feriados/calendario";
+
 export const TIPOS_FOLGA = {
   tre: "Folga TRE",
   compensacao: "Compensação (banco de horas)",
@@ -71,11 +73,15 @@ export function textoPeriodo(f: { inicio: string; fim: string }): string {
   return n === 2 ? `${a} e ${b}` : `${a} a ${b}`;
 }
 
-/** Dia seguinte ao último dia, pulando sábado e domingo (feriados não entram: a liderança ajusta se precisar). */
-export function proximoDiaUtil(iso: string): string {
+/**
+ * Primeiro dia de trabalho depois do último dia: pula sábado, domingo, feriados nacionais e os feriados
+ * cadastrados em Escala de feriados (`extras`). Pontos facultativos não são pulados.
+ */
+export function proximoDiaUtil(iso: string, extras: readonly string[] = []): string {
   const [a, m, d] = iso.split("-").map(Number);
   const dt = new Date(Date.UTC(a, m - 1, d + 1));
-  while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 1);
+  const feriado = (dia: string) => extras.includes(dia) || feriadosDoAno(Number(dia.slice(0, 4))).some((f) => f.tipo === "nacional" && f.data === dia);
+  while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6 || feriado(dt.toISOString().slice(0, 10))) dt.setUTCDate(dt.getUTCDate() + 1);
   return dt.toISOString().slice(0, 10);
 }
 

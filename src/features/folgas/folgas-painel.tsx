@@ -41,6 +41,7 @@ export function FolgasPainel({
   hoje,
   indisponivel,
   podeEditar,
+  feriadosExtras = [],
 }: {
   folgas: Folga[];
   pessoas: Pessoa[];
@@ -49,6 +50,8 @@ export function FolgasPainel({
   hoje: string;
   indisponivel?: boolean;
   podeEditar: boolean;
+  /** Datas dos feriados cadastrados à mão (não contam como dia de volta). */
+  feriadosExtras?: string[];
 }) {
   const { confirmar, avisar } = useDialogo();
   const [editando, setEditando] = useState<string | "novo" | null>(null);
@@ -307,7 +310,7 @@ export function FolgasPainel({
                       const v = e.target.value;
                       setFim(v);
                       // Sugere o retorno (próximo dia útil) enquanto você não tiver escolhido um.
-                      if (!retornoManual && /^\d{4}-\d{2}-\d{2}$/.test(v)) setRetorno(proximoDiaUtil(v));
+                      if (!retornoManual && /^\d{4}-\d{2}-\d{2}$/.test(v)) setRetorno(proximoDiaUtil(v, feriadosExtras));
                     }}
                     required
                   />
