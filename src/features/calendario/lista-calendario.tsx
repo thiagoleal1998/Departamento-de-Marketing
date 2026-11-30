@@ -108,6 +108,8 @@ const TIPO_COR: Record<string, { chip: string; ponto: string; borda: string }> =
 const COR_PADRAO = { chip: "bg-muted text-foreground", ponto: "bg-muted-foreground/60", borda: "border-l-muted-foreground/40" };
 export const corTipo = (t: string | null) => (t && TIPO_COR[t]) || COR_PADRAO;
 export const concluido = (s: string) => /postado|conclu/i.test(s);
+/** Tipos que mostram uma etiqueta escrita junto do nome (a cor sozinha não identificava o treinamento). */
+export const etiquetaDe = (t: string | null) => (t === "Treinamento Agentes" ? t : null);
 
 const iso = (a: number, m: number, d: number) => new Date(Date.UTC(a, m, d)).toISOString().slice(0, 10);
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -196,6 +198,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium leading-snug">
           {i.href ? <span className={cn("mr-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-extrabold tracking-wider text-white", corTipo(i.tipo).ponto)}>{seloDe(i.tipo)}</span> : null}
+          {etiquetaDe(i.tipo) ? <span className={cn("mr-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wider", corTipo(i.tipo).chip)}>{etiquetaDe(i.tipo)}</span> : null}
           {i.nome}
         </p>
         <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium", corStatus(i.status))}>{i.status}</span>
@@ -355,6 +358,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
                           title={`${i.nome} · ${i.status}`}
                           className={cn("block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition-opacity hover:opacity-80", corTipo(i.tipo).chip, concluido(i.status) && "opacity-60")}
                         >
+                          {etiquetaDe(i.tipo) ? <span className="block truncate text-[9px] font-extrabold uppercase tracking-wide opacity-75">{etiquetaDe(i.tipo)}</span> : null}
                           {i.nome}
                         </button>
                       )

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/shared/link";
 import { cn } from "@/lib/utils";
-import { corTipo, concluido, itensDosProjetos, seloDe, type ItemCalendario, type ProjetoNoCalendario } from "./lista-calendario";
+import { corTipo, concluido, etiquetaDe, itensDosProjetos, seloDe, type ItemCalendario, type ProjetoNoCalendario } from "./lista-calendario";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -135,7 +135,10 @@ export function CalendarioDashboard({ itens, projetos, hoje }: { itens: ItemCale
                     const conteudo = (
                       <>
                         {i.href ? <span className="shrink-0 rounded-sm bg-black/25 px-0.5 text-[8px] font-extrabold tracking-wider">{seloDe(i.tipo)}</span> : null}
-                        <span className="truncate">{i.nome}</span>
+                        <span className="min-w-0 truncate">
+                          {etiquetaDe(i.tipo) ? <span className="block truncate text-[8px] font-extrabold uppercase tracking-wide opacity-75">{etiquetaDe(i.tipo)}</span> : null}
+                          {i.nome}
+                        </span>
                       </>
                     );
                     return i.href ? (

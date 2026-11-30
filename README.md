@@ -66,6 +66,7 @@ Construído com **Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase
 | Cobrança diária das atas | dias úteis, 08h |
 | Sincronização do Comercial, status das LPs e Períodos sazonais | dias úteis, 10h30, 14h, 16h e 19h |
 | Divulgação diária | todo dia, 10h30 |
+| Treinamentos online no Calendário (também ao abrir o Calendário) | todo dia, 10h30 |
 | E-mails do RD Station | todo dia, 08h |
 | Lembretes de tarefas e do calendário | todo dia, 08h |
 
@@ -195,6 +196,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.79.0** | Calendário geral recebe sozinho os **treinamentos online para agências** da planilha (rotina diária e ao abrir o calendário), com a etiqueta **Treinamento Agentes** escrita no calendário |
 | **1.78.1** | Data de volta de férias e folgas pula feriados (nacionais e os cadastrados); o quadro **Alertas dos destinos** explica quando não há destino, em vez de sumir |
 | **1.78.0** | Detalhes da solicitação e descrição da tarefa **mantêm a formatação colada** (negrito, listas, títulos, links, tabelas), no campo e na exibição |
 | **1.77.0** | Chat: **Fazer uma solicitação** (novo nome) com campo de **link do botão (CTA)** (migration 0096); listas de seleção não fecham mais sozinhas enquanto o chat carrega |

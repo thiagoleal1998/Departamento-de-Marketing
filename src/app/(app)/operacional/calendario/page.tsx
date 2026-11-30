@@ -6,6 +6,7 @@ import { ListaCalendario, type ItemCalendario } from "@/features/calendario/list
 import { PageHeader } from "@/components/shared/page-header";
 import { AvisosCalendario, type AvisoCalendario } from "@/features/calendario/avisos-calendario";
 import { mapaDePerfis } from "@/features/chamados/data";
+import { atualizarTreinamentosEmSegundoPlano } from "@/features/calendario/treinamentos-sync";
 import type { ProjetoNoCalendario } from "@/features/calendario/lista-calendario";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function CalendarioPage() {
   const usuario = await exigirUsuario();
   const supabase = await criarClienteServidor();
+  atualizarTreinamentosEmSegundoPlano();
   const { data } = await supabase
     .from("calendario_conteudo")
     .select("*")

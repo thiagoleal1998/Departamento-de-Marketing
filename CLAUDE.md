@@ -214,6 +214,9 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 
 - v1.78.0: **Detalhes** da solicitação e **Descrição** da tarefa usam `EditorFormatado` (`components/shared/editor-formatado.tsx`, contentEditable que grava Markdown; conversão em `lib/markdown-editor.tsx`). Exibir com `TextoFormatado`; em resumos e busca, `textoPlano()` (`lib/texto-plano.ts`). Nunca inserir HTML colado direto. Sem migration.
 
+### Treinamentos no Calendário (`src/features/calendario/treinamentos-*.ts`)
+- v1.79.0: planilha `1NIS3gUwt1VkXHmOpE-dmSTTji2vCCtI8ptUX_NvZAy4` (DATA, Destino, Produto, Observações) → `calendario_conteudo` tipo “Treinamento Agentes”. Roda no cron da divulgação e ao abrir o Calendário (30 min). Chave em `notion_id` (`treino-inter:<destino-produto>:<vez>`). A planilha manda na data e no “Ocorrido” (→ Concluído); nome, responsáveis, lembretes e canais do painel são preservados; item lançado à mão na mesma data é ligado, não duplicado. Nada é excluído: item apagado no painel volta enquanto a linha existir. Sem ano na célula, o ano é inferido. Itens do tipo “Treinamento Agentes” mostram a etiqueta escrita (`etiquetaDe`, em `lista-calendario.tsx`) no calendário geral, na lista e no do dashboard. **Armadilha:** a data é lida pelo texto exibido na célula, porque o valor interno de algumas tem dia e mês trocados. Sem migration.
+
 ### Atas (`src/features/atas/`)
 - Pendências vêm da última ata, com o andamento real da tarefa ligada (`vivo.ts`). Itens têm "Falar no chat".
 
