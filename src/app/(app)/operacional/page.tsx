@@ -1,3 +1,4 @@
+import { tarefaAtiva } from "@/types";
 import Link from "@/components/shared/link";
 import { X } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth";
@@ -39,7 +40,7 @@ export default async function OperacionalPage({
   // Vindo do painel: "Tarefas atrasadas" mostra só as vencidas e não concluídas (mesma conta do painel).
   const hoje = new Date().toISOString().slice(0, 10);
   const soAtrasadas = filtro === "atrasadas";
-  const tarefas = soAtrasadas ? todas.filter((t) => t.status !== "concluida" && !!t.prazo && t.prazo < hoje) : todas;
+  const tarefas = soAtrasadas ? todas.filter((t) => tarefaAtiva(t.status) && !!t.prazo && t.prazo < hoje) : todas;
 
   // Mapa etapa_id -> projeto_id (para o link dos cards de projeto).
   const etapaIds = tarefas
@@ -75,6 +76,7 @@ export default async function OperacionalPage({
       titulo: t.titulo,
       descricao: t.descricao,
       status: t.status,
+      status_motivo: t.status_motivo ?? null,
       responsavel_id: t.responsavel_id,
       responsavel_nome: t.responsavel_id
         ? perfis.get(t.responsavel_id)?.nome ?? t.responsaveis_notion ?? null

@@ -1,3 +1,4 @@
+import { STATUS_ATIVOS } from "@/types";
 import "server-only";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
@@ -51,7 +52,7 @@ export async function executarCobrancaAtas(
     .select("id, titulo, prazo, responsavel_id")
     .not("ata_serie", "is", null)
     .not("responsavel_id", "is", null)
-    .neq("status", "concluida")
+    .in("status", STATUS_ATIVOS)
     .not("prazo", "is", null);
 
   const { data: gerentes } = await admin

@@ -1,5 +1,6 @@
 "use server";
 
+import { tarefaParada } from "@/types";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -265,7 +266,7 @@ async function refletirNaTarefa(
     if (ultima?.id !== reuniaoId) return;
     const { data: it } = await supabase.from("reuniao_itens").select("*").eq("id", itemId).maybeSingle();
     if (!it) return;
-    const { data: t } = await supabase.from("tarefas").select("id").eq("ata_serie", it.serie).maybeSingle();
+    const { data: t } = await supabase.from("tarefas").select("id, status").eq("ata_serie", it.serie).maybeSingle();
     const descricao =
       [it.detalhamento, it.plano_acao ? `Plano de ação: ${it.plano_acao}` : null].filter(Boolean).join("\n\n") || null;
     // Toda pendência da ata aparece no quadro de Tarefas, mesmo com a reunião ainda em andamento.
@@ -289,7 +290,8 @@ async function refletirNaTarefa(
     }
     // Prazo, responsável, título e demais campos editados na ata valem também para o card. Com a reunião em
     // andamento, o status só segue para o card se foi alterado agora (o que o responsável moveu no quadro fica).
-    const comStatus = reu.estado !== "em_andamento" || statusMudou;
+    // Card suspenso ou cancelado no quadro só sai desse status se a ata mudar o status agora.
+    const comStatus = statusMudou || (reu.estado !== "em_andamento" && !tarefaParada(t.status));
     await supabase
       .from("tarefas")
       .update({
@@ -337,11 +339,12 @@ export async function concluirReuniao(reuniaoId: string): Promise<Resultado> {
 
   const { data: existentes } = await supabase
     .from("tarefas")
-    .select("id, ata_serie")
+    .select("id, ata_serie, status")
     .in("ata_serie", lista.map((i) => i.serie).concat("__nenhuma__"));
   const porSerie = new Map(
     ((existentes as { id: string; ata_serie: string }[] | null) ?? []).map((t) => [t.ata_serie, t.id])
   );
+  const paradas = new Set(((existentes as { id: string; status: string }[] | null) ?? []).filter((t) => tarefaParada(t.status)).map((t) => t.id));
 
   const porPessoa = new Map<string, number>();
   for (const it of lista) {
@@ -360,7 +363,8 @@ export async function concluirReuniao(reuniaoId: string): Promise<Resultado> {
     };
     const tarefaId = porSerie.get(it.serie);
     if (tarefaId) {
-      await supabase.from("tarefas").update(campos).eq("id", tarefaId);
+      const { status, ...semStatus } = campos;
+      await supabase.from("tarefas").update(paradas.has(tarefaId) ? semStatus : { ...semStatus, status }).eq("id", tarefaId);
     } else if (itemAberto(it.status)) {
       await supabase.from("tarefas").insert({ ...campos, tag: "Ata", ata_serie: it.serie });
     }

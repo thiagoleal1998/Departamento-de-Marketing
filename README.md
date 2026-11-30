@@ -128,6 +128,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0097 | Status `suspensa` e `cancelada` das tarefas e `tarefas.status_motivo` |
 | 0096 | `chat_solicitacoes.link_cta`: link do botão (CTA) nas solicitações do chat |
 | 0094 | Linhas Diretoria, Gerência e Supervisão em `setores` |
 | 0093 | `setores`: os três setores, descrição e pessoas (página inicial) |
@@ -196,6 +197,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.80.0** | Tarefas: status **Suspenso** e **Cancelado**, com motivo obrigatório e prova opcional de quem solicitou (migration 0097) |
 | **1.79.0** | Calendário geral recebe sozinho os **treinamentos online para agências** da planilha (rotina diária e ao abrir o calendário), com a etiqueta **Treinamento Agentes** escrita no calendário |
 | **1.78.1** | Data de volta de férias e folgas pula feriados (nacionais e os cadastrados); o quadro **Alertas dos destinos** explica quando não há destino, em vez de sumir |
 | **1.78.0** | Detalhes da solicitação e descrição da tarefa **mantêm a formatação colada** (negrito, listas, títulos, links, tabelas), no campo e na exibição |

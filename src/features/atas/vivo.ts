@@ -12,7 +12,7 @@ export interface EstadoVivo {
 }
 
 export const tarefaParaItem = (s: string): StatusItem =>
-  s === "concluida" ? "concluido" : s === "a_fazer" ? "nao_iniciado" : "em_andamento";
+  s === "concluida" ? "concluido" : s === "cancelada" ? "cancelado" : s === "a_fazer" ? "nao_iniciado" : "em_andamento";
 
 export const itemParaTarefa = (s: StatusItem | null) =>
   s === "concluido" || s === "cancelado"

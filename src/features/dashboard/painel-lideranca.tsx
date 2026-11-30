@@ -1,3 +1,4 @@
+import { STATUS_ATIVOS } from "@/types";
 import Link from "@/components/shared/link";
 
 import {
@@ -96,13 +97,13 @@ async function carregar(supabase: Supabase) {
         .lt("prazo_entrega", hoje)
     ),
     contar(
-      supabase.from("tarefas").select("id", head).neq("status", "concluida")
+      supabase.from("tarefas").select("id", head).in("status", STATUS_ATIVOS)
     ),
     contar(
       supabase
         .from("tarefas")
         .select("id", head)
-        .neq("status", "concluida")
+        .in("status", STATUS_ATIVOS)
         .lt("prazo", hoje)
     ),
     contar(
@@ -169,7 +170,7 @@ async function carregar(supabase: Supabase) {
     const { data } = await supabase
       .from("tarefas")
       .select("id, titulo, prazo, status")
-      .neq("status", "concluida")
+      .in("status", STATUS_ATIVOS)
       .lt("prazo", hoje)
       .order("prazo", { ascending: true })
       .limit(5);

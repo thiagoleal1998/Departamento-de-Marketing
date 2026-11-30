@@ -15,7 +15,9 @@ import { AnexosTarefa } from "./anexos-tarefa";
 import { ItensEstoqueTarefa } from "./itens-estoque-tarefa";
 import { ConversaDoCard } from "./conversa-card";
 import type { TarefaView, PessoaOpcao } from "./kanban-tarefas";
-import { TAREFA_STATUS_META, type TarefaStatus } from "@/types";
+import { TAREFA_STATUS_META, tarefaParada, type TarefaStatus } from "@/types";
+import { CamposParada } from "./campos-parada";
+import { enviarProva } from "./enviar-prova";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +38,8 @@ const ORDEM_STATUS: TarefaStatus[] = [
   "aprovacao_marco",
   "revisao",
   "concluida",
+  "suspensa",
+  "cancelada",
 ];
 
 /** Painel do card: propriedades no topo e conteúdo abaixo (estilo Notion). */
@@ -81,6 +85,10 @@ export function TarefaDetalhe({
   const [motivoPrazo, setMotivoPrazo] = useState("");
   const [detalhePrazo, setDetalhePrazo] = useState("");
   const [versaoHist, setVersaoHist] = useState(0);
+  // Suspender ou cancelar: motivo obrigatório e, se houver, a prova de quem pediu.
+  const [motivoStatus, setMotivoStatus] = useState("");
+  const [prova, setProva] = useState<File | null>(null);
+  const parando = status !== tarefa.status && tarefaParada(status);
   const prazoOriginal = diaBrasilia(tarefa.prazo);
   const mudouPrazo = !!prazoOriginal && prazo !== prazoOriginal;
   const adiando = !!prazoOriginal && !!prazo && prazo > prazoOriginal;
@@ -144,6 +152,10 @@ export function TarefaDetalhe({
   function salvar() {
     setErro(null);
     setSalvo(false);
+    if (parando && !motivoStatus.trim()) {
+      setErro("Informe o motivo para mudar o status.");
+      return;
+    }
     if (adiando && !motivoPrazo) {
       setErro("Informe o motivo do adiamento do prazo.");
       return;
@@ -167,12 +179,18 @@ export function TarefaDetalhe({
         solicitante,
         prazo_motivo: mudouPrazo ? motivoPrazo : "",
         prazo_motivo_detalhe: mudouPrazo ? detalhePrazo : "",
+        status_motivo: parando ? motivoStatus : "",
       });
       if (res.erro) {
         setErro(res.erro);
         return;
       }
+      if (parando && prova) {
+        const falha = await enviarProva(tarefa.id, prova, TAREFA_STATUS_META[status].label);
+        if (falha) setErro(falha);
+      }
       setSalvo(true);
+      setProva(null);
       setMotivoPrazo("");
       setDetalhePrazo("");
       setVersaoHist((v) => v + 1);
@@ -183,6 +201,7 @@ export function TarefaDetalhe({
         titulo: titulo.trim(),
         descricao: descricao.trim() || null,
         status,
+        status_motivo: parando ? motivoStatus.trim() : tarefaParada(status) ? tarefa.status_motivo : null,
         responsavel_id: responsavelId || null,
         responsavel_nome: nomePessoa ?? tarefa.responsaveis_notion ?? null,
         prazo: prazo || null,
@@ -264,6 +283,9 @@ export function TarefaDetalhe({
                   </option>
                 ))}
               </Select>
+              {status === tarefa.status && tarefaParada(status) && tarefa.status_motivo ? (
+                <p className="whitespace-pre-wrap text-xs text-muted-foreground">Motivo: {tarefa.status_motivo}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="td-resp">Responsável</Label>
@@ -325,6 +347,11 @@ export function TarefaDetalhe({
                 <option value="5">5 (mais baixa)</option>
               </Select>
             </div>
+            {parando ? (
+              <div className="sm:col-span-2">
+                <CamposParada status={status} motivo={motivoStatus} onMotivo={setMotivoStatus} prova={prova} onProva={setProva} />
+              </div>
+            ) : null}
             {mudouPrazo ? (
               <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/70 p-3 sm:col-span-2 dark:bg-amber-950/30">
                 <Label htmlFor="td-motivo-prazo">
@@ -402,7 +429,7 @@ export function TarefaDetalhe({
           {/* Corpo do card */}
           <ConteudoCard valor={conteudo} onChange={setConteudo} />
 
-          <AnexosTarefa tarefaId={tarefa.id} />
+          <AnexosTarefa key={versaoHist} tarefaId={tarefa.id} />
 
           <LinhaDoTempoTarefa tarefaId={tarefa.id} criadaEm={tarefa.criada_em} versao={versaoHist} />
 

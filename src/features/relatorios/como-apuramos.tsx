@@ -55,7 +55,7 @@ const TEXTOS: Record<Aba, Texto> = {
       "Atas: reuniões e itens da ata (status, prazo, responsável, tipo de demanda e motivo de adiamento), lidos na hora.",
     ],
     calculos: [
-      "Tarefas abertas = todas que não estão em “Concluída”. Atrasadas = abertas com o prazo anterior a hoje (dias de atraso contados em horário de Brasília). Esperando aprovação = as que estão nas colunas Aprovação (Marco, Gustavo ou Thiago) ou Alterações.",
+      "Tarefas abertas = todas que não estão em “Concluída”, “Suspenso” ou “Cancelado” (suspensas e canceladas não contam como pendentes nem atrasadas, mas entram no total de criadas). Atrasadas = abertas com o prazo anterior a hoje (dias de atraso contados em horário de Brasília). Esperando aprovação = as que estão nas colunas Aprovação (Marco, Gustavo ou Thiago) ou Alterações.",
       "Tarefas criadas por mês = por data de criação. “Já concluídas” = quantas das criadas naquele mês estão concluídas hoje.",
       "Prazo médio combinado = média de (prazo − data de criação), em dias, das tarefas criadas em cada mês; entram só prazos de 0 a 180 dias e meses com 3 ou mais tarefas.",
       "Atas, por reunião realizada: itens = linhas da ata; em aberto = não concluídos nem cancelados; novos = assunto que aparece pela primeira vez; % concluído = concluídos ÷ itens; adiado = item aberto cujo prazo ficou mais tarde que na reunião anterior do mesmo assunto.",

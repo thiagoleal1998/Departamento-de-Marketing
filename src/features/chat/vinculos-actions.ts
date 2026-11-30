@@ -1,5 +1,6 @@
 "use server";
 
+import { STATUS_ATIVOS } from "@/types";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
@@ -408,7 +409,7 @@ export async function tarefasParaResponder(conversaId: string): Promise<TarefaPa
     .from("tarefas")
     .select("id, titulo, status, prazo, responsavel_id")
     .in("id", ids)
-    .neq("status", "concluida");
+    .in("status", STATUS_ATIVOS);
   const lider = ehLideranca(papel as never);
   return ((data as (TarefaParaResponder & { responsavel_id: string | null })[] | null) ?? [])
     .filter((t) => lider || t.responsavel_id === user.id)

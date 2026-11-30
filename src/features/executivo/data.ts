@@ -1,3 +1,4 @@
+import { STATUS_ATIVOS } from "@/types";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { diaBrasilia } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export async function obterResumoExecutivo(): Promise<ResumoExecutivo> {
     admin
       .from("tarefas")
       .select("id, titulo, descricao, status, prazo, link, responsavel_id, responsaveis_notion")
-      .neq("status", "concluida")
+      .in("status", STATUS_ATIVOS)
       .limit(1000),
     admin.from("chamados").select("id", { count: "exact", head: true }).not("status", "in", "(fechado,resolvido)"),
     admin.from("projetos").select("id, nome, status, responsavel_id").eq("status", "em_andamento").limit(30),

@@ -1,3 +1,4 @@
+import { tarefaAtiva } from "@/types";
 import "server-only";
 import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -22,6 +23,8 @@ export const ROTULO_STATUS_TAREFA: Record<string, string> = {
   alteracoes: "Alterações",
   revisao: "Em revisão",
   concluida: "Concluída",
+  suspensa: "Suspensa",
+  cancelada: "Cancelada",
 };
 
 export interface PontoReuniao {
@@ -161,7 +164,7 @@ export async function dadosOperacional(): Promise<DadosOperacional> {
     }));
 
   // ---- Tarefas: situação de hoje ----
-  const abertas = tarefas.filter((t) => t.status !== "concluida");
+  const abertas = tarefas.filter((t) => tarefaAtiva(t.status));
   const contStatus = new Map<string, number>();
   for (const t of abertas) contStatus.set(t.status, (contStatus.get(t.status) ?? 0) + 1);
   const statusAtual = Array.from(contStatus.entries())
@@ -228,8 +231,8 @@ export async function dadosOperacional(): Promise<DadosOperacional> {
     const nome = t.solicitante?.trim();
     if (!nome) continue;
     comSolicitante++;
-    linhasSolic.push({ mes: diaBrasilia(t.created_at).slice(0, 7), solicitante: nome, area: areaDoSolicitante(nome), aberta: t.status !== "concluida" });
-    const aberta = t.status !== "concluida" ? 1 : 0;
+    linhasSolic.push({ mes: diaBrasilia(t.created_at).slice(0, 7), solicitante: nome, area: areaDoSolicitante(nome), aberta: tarefaAtiva(t.status) });
+    const aberta = tarefaAtiva(t.status) ? 1 : 0;
     const a = porSolic.get(nome) ?? { total: 0, abertas: 0 };
     a.total++;
     a.abertas += aberta;

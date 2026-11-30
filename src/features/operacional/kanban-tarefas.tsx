@@ -15,13 +15,18 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { cn, formatarData } from "@/lib/utils";
 import { usePuxarParaRolar } from "@/lib/puxar-para-rolar";
 import type { Unidades } from "@/lib/pastas";
-import { TAREFA_STATUS_META, type TarefaStatus } from "@/types";
+import { TAREFA_STATUS_META, tarefaParada, type TarefaStatus } from "@/types";
+import { DialogoParada } from "./campos-parada";
+import { enviarProva } from "./enviar-prova";
+import { useDialogo } from "@/components/shared/dialogo-provider";
 
 export interface TarefaView {
   id: string;
   titulo: string;
   descricao: string | null;
   status: TarefaStatus;
+  /** Motivo da suspensão ou do cancelamento. */
+  status_motivo?: string | null;
   responsavel_id: string | null;
   responsavel_nome: string | null;
   responsaveis_notion: string | null;
@@ -62,6 +67,8 @@ const COLUNAS: TarefaStatus[] = [
   "aprovacao_thiago",
   "aprovacao_marco",
   "concluida",
+  "suspensa",
+  "cancelada",
 ];
 
 export function KanbanTarefas({
@@ -102,6 +109,9 @@ export function KanbanTarefas({
     return !recentes.some((t) => t.id === alvo.id);
   });
   const [, startTransition] = useTransition();
+  const { avisar } = useDialogo();
+  // Card levado para Suspenso ou Cancelado: espera o motivo antes de mudar.
+  const [parar, setParar] = useState<{ id: string; status: TarefaStatus } | null>(null);
   const trilho = useRef<HTMLDivElement>(null);
   usePuxarParaRolar(trilho); // puxar o fundo do quadro para o lado
 
@@ -109,7 +119,7 @@ export function KanbanTarefas({
     criando !== null ? (
       <NovoCardDialogo
         pessoas={pessoas}
-        colunas={[...COLUNAS, "revisao"]}
+        colunas={[...COLUNAS.filter((c) => !tarefaParada(c)), "revisao"]}
         statusInicial={criando}
         usuarioId={usuarioId}
         lideranca={lideranca}
@@ -121,6 +131,25 @@ export function KanbanTarefas({
         }}
       />
     ) : null;
+
+  /** Muda o status no quadro e no banco; se o banco recusar, o card volta. */
+  function mover(id: string, status: TarefaStatus, motivo?: string, prova?: File | null) {
+    const anterior = lista.find((t) => t.id === id);
+    if (!anterior) return;
+    setLista((l) => l.map((t) => (t.id === id ? { ...t, status, status_motivo: motivo ?? null } : t)));
+    startTransition(async () => {
+      const r = await moverTarefa(id, status, motivo);
+      if (r.erro) {
+        setLista((l) => l.map((t) => (t.id === id ? anterior : t)));
+        void avisar(r.erro, "Não foi possível mudar o status");
+        return;
+      }
+      if (prova) {
+        const falha = await enviarProva(id, prova, TAREFA_STATUS_META[status].label);
+        if (falha) void avisar(falha, "Prova não anexada");
+      }
+    });
+  }
 
   if (lista.length === 0) {
     return (
@@ -147,16 +176,15 @@ export function KanbanTarefas({
     if (!id) return;
     const tarefa = lista.find((t) => t.id === id);
     if (!tarefa || tarefa.status === status) return;
-    setLista((l) => l.map((t) => (t.id === id ? { ...t, status } : t)));
-    startTransition(async () => {
-      await moverTarefa(id, status);
-    });
+    if (tarefaParada(status)) return setParar({ id, status });
+    mover(id, status);
   }
 
   /** Põe o card em outra posição (e coluna): antes ou depois de outro card. Grava a ordem da coluna inteira. */
   function posicionar(id: string, status: TarefaStatus, refId: string, depois: boolean) {
     const tarefa = lista.find((t) => t.id === id);
     if (!tarefa || refId === id) return;
+    if (tarefa.status !== status && tarefaParada(status)) return setParar({ id, status });
     const resto = lista.filter((t) => t.id !== id);
     const i = resto.findIndex((t) => t.id === refId);
     if (i < 0) return;
@@ -183,10 +211,8 @@ export function KanbanTarefas({
   function soltarSemOrdem(id: string, status: TarefaStatus) {
     const tarefa = lista.find((t) => t.id === id);
     if (!tarefa || tarefa.status === status) return;
-    setLista((l) => l.map((t) => (t.id === id ? { ...t, status } : t)));
-    startTransition(async () => {
-      await moverTarefa(id, status);
-    });
+    if (tarefaParada(status)) return setParar({ id, status });
+    mover(id, status);
   }
 
   function rolar(direcao: 1 | -1) {
@@ -388,6 +414,9 @@ export function KanbanTarefas({
                             {textoPlano(t.descricao)}
                           </p>
                         ) : null}
+                        {tarefaParada(t.status) && t.status_motivo ? (
+                          <p className="mt-1 line-clamp-2 text-xs font-medium text-amber-700 dark:text-amber-400">Motivo: {t.status_motivo}</p>
+                        ) : null}
                         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span className="truncate">
                             {t.responsavel_nome ?? "Sem responsável"}
@@ -451,6 +480,17 @@ export function KanbanTarefas({
         />
       ) : null}
       {dialogoNovo}
+      {parar ? (
+        <DialogoParada
+          status={parar.status}
+          titulo={lista.find((t) => t.id === parar.id)?.titulo ?? ""}
+          aoCancelar={() => setParar(null)}
+          aoConfirmar={(motivo, prova) => {
+            setParar(null);
+            mover(parar.id, parar.status, motivo, prova);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { STATUS_ATIVOS } from "@/types";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { carregarAtas, itemAberto } from "@/features/atas/data";
@@ -23,7 +24,7 @@ export async function alvosParaChat(): Promise<AlvoChat[]> {
     supabase
       .from("tarefas")
       .select("id, titulo, prazo, responsavel_id, ata_serie")
-      .neq("status", "concluida")
+      .in("status", STATUS_ATIVOS)
       .order("created_at", { ascending: false })
       .limit(300),
     supabase.from("profiles").select("id, nome"),

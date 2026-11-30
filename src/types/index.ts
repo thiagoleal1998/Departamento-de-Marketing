@@ -100,7 +100,9 @@ export type TarefaStatus =
   | "aprovacao_thiago"
   | "aprovacao_marco"
   | "revisao"
-  | "concluida";
+  | "concluida"
+  | "suspensa"
+  | "cancelada";
 
 export const TAREFA_STATUS_META: Record<
   TarefaStatus,
@@ -114,7 +116,18 @@ export const TAREFA_STATUS_META: Record<
   aprovacao_marco: { label: "Em aprovação - Marco", variant: "info" },
   revisao: { label: "Em revisão", variant: "info" },
   concluida: { label: "Concluído", variant: "success" },
+  suspensa: { label: "Suspenso", variant: "secondary" },
+  cancelada: { label: "Cancelado", variant: "danger" },
 };
+
+/**
+ * Status em que a tarefa ainda está em aberto (conta como pendente e pode atrasar). Filtre o banco por esta lista,
+ * nunca por "diferente de concluída": assim Suspenso e Cancelado ficam de fora, mesmo antes da migration 0097.
+ */
+export const STATUS_ATIVOS: TarefaStatus[] = ["a_fazer", "em_andamento", "alteracoes", "aprovacao_gustavo", "aprovacao_thiago", "aprovacao_marco", "revisao"];
+export const tarefaAtiva = (s: string) => (STATUS_ATIVOS as string[]).includes(s);
+/** Suspensa ou cancelada: exige motivo. */
+export const tarefaParada = (s: string) => s === "suspensa" || s === "cancelada";
 
 /* ------------------------------------------------------------------ */
 /* Feedbacks e Desenvolvimento                                         */

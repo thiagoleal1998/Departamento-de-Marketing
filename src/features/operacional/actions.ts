@@ -7,7 +7,7 @@ import { avisarDiretoria } from "@/features/executivo/avisos";
 import { tarefaParaEtapaStatus } from "@/features/projetos/tarefa";
 import { ehRaiz } from "@/lib/pastas";
 import { registrarAcao } from "@/features/atividade/registro";
-import { TAREFA_STATUS_META } from "@/types";
+import { TAREFA_STATUS_META, tarefaParada } from "@/types";
 import { normalizarLembretes } from "@/lib/lembretes";
 import type { TarefaStatus } from "@/types";
 import { diaBrasilia, prazoParaGravar } from "@/lib/utils";
@@ -16,15 +16,23 @@ import { MOTIVOS_PRAZO } from "./historico-tipos";
 import { validarCriacaoTarefa } from "./validacao-criacao";
 
 /** Move uma tarefa para outra coluna do kanban (novo status). */
-export async function moverTarefa(tarefaId: string, novoStatus: TarefaStatus) {
+export async function moverTarefa(tarefaId: string, novoStatus: TarefaStatus, motivo?: string): Promise<{ ok?: boolean; erro?: string }> {
   const supabase = await criarClienteServidor();
   const { data: antes } = await supabase.from("tarefas").select("status, titulo").eq("id", tarefaId).maybeSingle();
-  const { data } = await supabase
+  if (!antes) return { erro: "Você não tem permissão para mexer neste card." };
+  const mudou = antes.status !== novoStatus;
+  const texto = (motivo ?? "").trim().slice(0, 500);
+  if (mudou && tarefaParada(novoStatus) && !texto) return { erro: "Informe o motivo." };
+  const campos: Record<string, unknown> = { status: novoStatus };
+  if (mudou && tarefaParada(novoStatus)) campos.status_motivo = texto;
+  else if (mudou && tarefaParada(antes.status as string)) campos.status_motivo = null;
+  const { data, error } = await supabase
     .from("tarefas")
-    .update({ status: novoStatus })
+    .update(campos)
     .eq("id", tarefaId)
     .select("etapa_id")
     .single();
+  if (error) return { erro: tarefaParada(novoStatus) && SEM_0097.includes(error.code) ? AVISO_0097 : "Não foi possível mudar o status." };
 
   // Se a tarefa é uma etapa de projeto, sincroniza a etapa.
   if (data?.etapa_id) {
@@ -43,10 +51,11 @@ export async function moverTarefa(tarefaId: string, novoStatus: TarefaStatus) {
     } = await supabase.auth.getUser();
     if (user) {
       await registrarAcao(user.id, "Moveu a tarefa de coluna", `${antes.titulo} → ${TAREFA_STATUS_META[novoStatus]?.label ?? novoStatus}`, "/operacional");
-      await registrarEventosTarefa(tarefaId, user.id, [{ campo: "status", de: TAREFA_STATUS_META[antes.status as TarefaStatus]?.label ?? antes.status, para: TAREFA_STATUS_META[novoStatus]?.label ?? novoStatus }]);
+      await registrarEventosTarefa(tarefaId, user.id, [{ campo: "status", de: TAREFA_STATUS_META[antes.status as TarefaStatus]?.label ?? antes.status, para: TAREFA_STATUS_META[novoStatus]?.label ?? novoStatus, detalhe: tarefaParada(novoStatus) ? texto : null }]);
     }
   }
   revalidatePath("/operacional");
+  return { ok: true };
 }
 
 /**
@@ -57,7 +66,8 @@ export async function moverTarefa(tarefaId: string, novoStatus: TarefaStatus) {
 export async function posicionarTarefa(
   tarefaId: string,
   novoStatus: TarefaStatus,
-  idsDaColuna: string[]
+  idsDaColuna: string[],
+  motivo?: string
 ): Promise<{ ok?: boolean; erro?: string }> {
   const supabase = await criarClienteServidor();
   const {
@@ -68,7 +78,10 @@ export async function posicionarTarefa(
 
   const { data: antes } = await supabase.from("tarefas").select("status").eq("id", tarefaId).maybeSingle();
   if (!antes) return { erro: "Você não tem permissão para mexer neste card." };
-  if (antes.status !== novoStatus) await moverTarefa(tarefaId, novoStatus);
+  if (antes.status !== novoStatus) {
+    const r = await moverTarefa(tarefaId, novoStatus, motivo);
+    if (r.erro) return r;
+  }
 
   const ids = Array.from(new Set(idsDaColuna)).slice(0, 1500);
   // Só reordena o que a pessoa enxerga (a liderança enxerga tudo).
@@ -97,7 +110,13 @@ const STATUS_VALIDOS: TarefaStatus[] = [
   "aprovacao_marco",
   "revisao",
   "concluida",
+  "suspensa",
+  "cancelada",
 ];
+
+/** Códigos do banco quando a migration 0097 ainda não rodou (status ou coluna inexistente). */
+const SEM_0097 = ["22P02", "42703", "PGRST204"];
+const AVISO_0097 = "Os status Suspenso e Cancelado ainda não foram ativados no banco (falta rodar a migration 0097).";
 
 /** Duplica os dados salvos em um card independente, sem reutilizar identidade ou vínculos de execução. */
 export async function duplicarTarefa(tarefaId: string): Promise<{ id?: string; erro?: string }> {
@@ -173,6 +192,8 @@ export interface DadosTarefa {
   /** Motivo (chave da lista) da mudança do prazo; obrigatório ao ADIAR um prazo que já existia. */
   prazo_motivo?: string;
   prazo_motivo_detalhe?: string;
+  /** Obrigatório ao mudar para Suspenso ou Cancelado. */
+  status_motivo?: string;
 }
 
 /** Limpa o caminho: sem letra de unidade no começo, sem barras sobrando. */
@@ -224,6 +245,12 @@ export async function salvarTarefa(
   const motivoPrazo = MOTIVOS_PRAZO.some(([k]) => k === d.prazo_motivo) ? (d.prazo_motivo as string) : null;
   if (adiando && !motivoPrazo) return { erro: "Informe o motivo do adiamento do prazo." };
 
+  const mudouStatus = antes.status !== d.status;
+  const motivoStatus = (d.status_motivo ?? "").trim().slice(0, 500);
+  const parando = mudouStatus && tarefaParada(d.status);
+  if (parando && !motivoStatus) return { erro: "Informe o motivo." };
+  const saindoDeParada = mudouStatus && !parando && tarefaParada(antes.status as string);
+
   // Quem passa o card a outra pessoa deixa de ser o responsável, e a regra de atualização do banco
   // (liderança ou responsável) barraria a própria gravação. Como a permissão já foi conferida acima,
   // a gravação usa a chave de serviço.
@@ -240,12 +267,13 @@ export async function salvarTarefa(
       tag: d.tag.trim() || null,
       link: d.link.trim() || null,
       conteudo: d.conteudo || null,
+      ...(parando ? { status_motivo: motivoStatus } : saindoDeParada ? { status_motivo: null } : {}),
     })
     .eq("id", tarefaId)
     .select("etapa_id")
     .maybeSingle();
 
-  if (error) return { erro: "Não foi possível salvar. Tente novamente." };
+  if (error) return { erro: parando && SEM_0097.includes(error.code) ? AVISO_0097 : "Não foi possível salvar. Tente novamente." };
   if (!data) {
     return { erro: "Você não tem permissão para editar este card." };
   }
@@ -312,7 +340,7 @@ export async function salvarTarefa(
   try {
     const rotulo = (s: string) => TAREFA_STATUS_META[s as TarefaStatus]?.label ?? s;
     const eventos: NovoEvento[] = [];
-    if (antes.status !== d.status) eventos.push({ campo: "status", de: rotulo(antes.status as string), para: rotulo(d.status) });
+    if (antes.status !== d.status) eventos.push({ campo: "status", de: rotulo(antes.status as string), para: rotulo(d.status), detalhe: parando ? motivoStatus : null });
     if (diaAntes !== diaDepois) {
       eventos.push({ campo: "prazo", de: diaAntes, para: diaDepois, motivo: motivoPrazo, detalhe: d.prazo_motivo_detalhe?.trim() || null });
     }
@@ -410,7 +438,7 @@ export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro
 
   const titulo = d.titulo.trim().slice(0, 200);
   if (!titulo) return { erro: "Dê um título ao card." };
-  if (!STATUS_VALIDOS.includes(d.status)) return { erro: "Coluna inválida." };
+  if (!STATUS_VALIDOS.includes(d.status) || tarefaParada(d.status)) return { erro: "Coluna inválida." };
   const link = d.link.trim();
   if (link && !/^https?:\/\//i.test(link)) return { erro: "O link deve começar com http:// ou https://." };
   const linkSite = (d.link_site ?? "").trim();

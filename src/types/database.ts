@@ -120,6 +120,8 @@ export interface Tarefa {
   link_site?: string | null;
   /** Quem pediu a tarefa, escolhido na lista do organograma (migration 0086). */
   solicitante?: string | null;
+  /** Motivo da suspensão ou do cancelamento (migration 0097). */
+  status_motivo?: string | null;
   /** Código TAFMKT - numero/ano (migration 0072). */
   numero?: number | null;
   ano?: number | null;

@@ -95,6 +95,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 | 0088 | `profiles.whatsapp`, opcional, somente dígitos (10 a 15) |
 | 0089 | `escala_feriados.modalidade` (`presencial`/`home_office`, padrão presencial) |
 | 0091 | `folgas.retorno` (date): dia em que a pessoa volta |
+| 0097 | `tarefa_status` ganha `suspensa` e `cancelada`; `tarefas.status_motivo` |
 | 0096 | `chat_solicitacoes.link_cta` (link do botão das solicitações) |
 | 0095 | Liderança Operacional em `setores` |
 | 0094 | Diretoria, Gerência e Supervisão em `setores` |
@@ -206,6 +207,8 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - **Linha do tempo do card** (`tarefa_historico`, migration 0087): status, prazo, responsável, colaborador, solicitante, prioridade e título geram registros (`src/features/operacional/historico.ts`). **Adiar o prazo** de uma tarefa que já tinha prazo exige **motivo** da lista (`MOTIVOS_PRAZO`, os mesmos das atas) e uma observação opcional; a validação é no servidor (`salvarTarefa`). Os adiamentos e motivos alimentam Relatórios → Evolução do operacional. Mudanças de prazo feitas por outros caminhos (ex.: sincronização com a ata) ainda não são registradas.
 - **Solicitante** inclui as reuniões (de vendas, de Marketing, V4, MKT <> Grupos/Inter/COM) no topo da lista; elas formam a área "Reuniões" nos relatórios.
 - Campos de data usam sempre `InputData` / `SeletorData` (calendário do painel), nunca `<input type="date">`.
+
+- **Suspenso e Cancelado** (v1.80.0, migration 0097): motivo obrigatório (validado em `moverTarefa`, `salvarTarefa` e no quadro por `DialogoParada`), gravado em `tarefas.status_motivo` e na linha do tempo; prova opcional vai para os anexos do card (“Prova - <status> - arquivo”). Não contam como pendentes nem atrasadas: para filtrar tarefas em aberto no banco, use `STATUS_ATIVOS`, nunca `neq("status","concluida")`. A ata não reativa card parado ao concluir a reunião. Card novo não nasce parado.
 
 ### Solicitações pelo chat (`src/features/chat/solicitacoes-actions.ts`)
 - v1.68.2: toda informação da solicitação tem de chegar ao card: título, descrição (detalhes, link, solicitante), prazo, link, `tarefas.solicitante` (com fallback se faltar a 0086) e o **print de prova**, copiado do bucket `chat-solicitacoes` para `tarefa-anexos` + linha em `tarefa_anexos` (caminho `<tarefa>/sol-<arquivo>`, ver `copiarProvaParaCard`). Ao editar a solicitação, o anexo do card é trocado/removido junto. Falha ao anexar não impede a criação da tarefa. Tarefas criadas antes da 1.68.2 não receberam o print (sem backfill). Sem migration nova.

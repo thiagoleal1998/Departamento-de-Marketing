@@ -1,3 +1,4 @@
+import { STATUS_ATIVOS } from "@/types";
 import "server-only";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
@@ -48,7 +49,7 @@ export async function executarLembretes(agora = new Date()): Promise<ResultadoLe
   const { data: tarefas, error: erroTarefas } = await admin
     .from("tarefas")
     .select("id, titulo, prazo, responsavel_id, colaborador_id, lembretes")
-    .neq("status", "concluida")
+    .in("status", STATUS_ATIVOS)
     .not("prazo", "is", null)
     .neq("lembretes", "{}");
   if (erroTarefas) return { ...resultado, erro: "Rode a migration 0073 no Supabase." };

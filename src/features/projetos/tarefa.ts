@@ -9,7 +9,7 @@ export function etapaParaTarefaStatus(status: EtapaStatus): TarefaStatus {
 /** Tarefa -> status de etapa (revisão cai em em_andamento). */
 export function tarefaParaEtapaStatus(status: TarefaStatus): EtapaStatus {
   if (status === "concluida") return "concluida";
-  if (status === "a_fazer") return "a_fazer";
+  if (status === "a_fazer" || status === "suspensa" || status === "cancelada") return "a_fazer";
   return "em_andamento"; // em_andamento, alterações, aprovações e revisão
 }
 
