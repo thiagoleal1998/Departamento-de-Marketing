@@ -12,6 +12,7 @@ import { normalizarLembretes } from "@/lib/lembretes";
 import type { TarefaStatus } from "@/types";
 import { diaBrasilia, prazoParaGravar } from "@/lib/utils";
 import { registrarEventosTarefa, type NovoEvento } from "./historico";
+import { colaboradoresDe, limparColaboradores } from "./colaboradores";
 import { MOTIVOS_PRAZO } from "./historico-tipos";
 import { validarCriacaoTarefa } from "./validacao-criacao";
 
@@ -151,7 +152,9 @@ export async function duplicarTarefa(tarefaId: string): Promise<{ id?: string; e
   for (const campo of ["prioridade", "tag", "link", "conteudo", "pasta_raiz", "pasta_caminho", "link_site", "solicitante", "lembretes", "colaborador_id"]) {
     if (Object.prototype.hasOwnProperty.call(origem, campo)) dados[campo] = origem[campo];
   }
-  if (dados.colaborador_id === responsavel) dados.colaborador_id = null;
+  const colabsCopia = limparColaboradores(colaboradoresDe(origem), responsavel);
+  if ("colaborador_id" in dados) dados.colaborador_id = colabsCopia[0] ?? null;
+  if (Object.prototype.hasOwnProperty.call(origem, "colaboradores")) dados.colaboradores = colabsCopia;
   if (lideranca && Object.prototype.hasOwnProperty.call(origem, "responsaveis_notion")) dados.responsaveis_notion = origem.responsaveis_notion;
 
   const admin = criarClienteAdmin();
@@ -160,7 +163,7 @@ export async function duplicarTarefa(tarefaId: string): Promise<{ id?: string; e
 
   await registrarEventosTarefa(copia.id, user.id, [{ campo: "criada", para: String(dados.titulo), detalhe: "Duplicada de: " + origem.titulo }]);
   await registrarAcao(user.id, "Duplicou a tarefa", origem.titulo, "/operacional");
-  const destinatarios = Array.from(new Set([responsavel, dados.colaborador_id].filter((id): id is string => typeof id === "string" && id !== user.id)));
+  const destinatarios = Array.from(new Set([responsavel, ...colabsCopia].filter((id): id is string => typeof id === "string" && id !== user.id)));
   if (destinatarios.length) {
     await admin.from("notificacoes").insert(destinatarios.map((destinatario_id) => ({
       destinatario_id,
@@ -171,6 +174,17 @@ export async function duplicarTarefa(tarefaId: string): Promise<{ id?: string; e
   }
   revalidatePath("/operacional");
   return { id: copia.id };
+}
+
+/** Grava a lista e o primeiro em `colaborador_id`. Devolve o que ficou gravado e, se faltar migration, o aviso. */
+async function gravarColaboradores(cliente: ReturnType<typeof criarClienteAdmin>, tarefaId: string, ids: string[]): Promise<{ gravados?: string[]; aviso?: string }> {
+  const colaborador_id = ids[0] ?? null;
+  const { error } = await cliente.from("tarefas").update({ colaborador_id, colaboradores: ids }).eq("id", tarefaId);
+  if (!error) return { gravados: ids };
+  if (error.code !== "42703" && error.code !== "PGRST204") return { aviso: "O card foi salvo, mas os colaboradores não. Tente novamente." };
+  const { error: erroUnico } = await cliente.from("tarefas").update({ colaborador_id }).eq("id", tarefaId);
+  if (erroUnico) return { aviso: AVISO_COLABORADOR };
+  return { gravados: ids.slice(0, 1), ...(ids.length > 1 ? { aviso: AVISO_COLABORADORES } : {}) };
 }
 
 export interface DadosTarefa {
@@ -185,7 +199,7 @@ export interface DadosTarefa {
   conteudo: string;
   pasta_raiz?: string | null;
   pasta_caminho?: string;
-  colaborador_id?: string | null;
+  colaboradores?: string[];
   link_site?: string;
   lembretes?: number[];
   solicitante?: string;
@@ -207,6 +221,7 @@ const AVISO_LEMBRETES = "O card foi salvo, mas os lembretes não: falta rodar a 
 const AVISO_LINK_SITE = "O card foi salvo, mas o link do site não: falta rodar a migration 0071 no Supabase.";
 const AVISO_SOLICITANTE = "O card foi salvo, mas o solicitante não: falta rodar a migration 0086 no Supabase.";
 const AVISO_COLABORADOR = "O card foi salvo, mas o colaborador não: falta rodar a migration 0070 no Supabase.";
+const AVISO_COLABORADORES = "O card foi salvo só com o primeiro colaborador: para ter mais de um, falta rodar a migration 0099 no Supabase.";
 
 /** Salva as propriedades e o conteúdo de um card (como a página do Notion). */
 export async function salvarTarefa(
@@ -235,8 +250,10 @@ export async function salvarTarefa(
   const { data: antes } = await supabase.from("tarefas").select("status, responsavel_id, prazo, titulo, prioridade").eq("id", tarefaId).maybeSingle();
   if (!antes) return { erro: "Você não tem permissão para editar este card." };
   // Colaborador e solicitante ficam em colunas à parte (sem as migrations 0070/0086 a leitura falha e segue sem elas).
-  const { data: extra } = await supabase.from("tarefas").select("colaborador_id, solicitante").eq("id", tarefaId).maybeSingle();
-  const antesExtra = (extra as { colaborador_id: string | null; solicitante: string | null } | null) ?? { colaborador_id: null, solicitante: null };
+  // "*": traz as colunas de colaborador que existirem (0070/0099).
+  const { data: extra } = await supabase.from("tarefas").select("*").eq("id", tarefaId).maybeSingle();
+  const antesExtra = { solicitante: ((extra as { solicitante?: string | null } | null)?.solicitante ?? null) as string | null };
+  const colabsAntes = colaboradoresDe((extra as { colaborador_id?: string | null; colaboradores?: string[] | null } | null) ?? {});
 
   // Prazo adiado (nova data depois da anterior): é preciso dizer o motivo, escolhido na lista.
   const diaAntes = antes.prazo ? diaBrasilia(antes.prazo as string) : null;
@@ -293,21 +310,22 @@ export async function salvarTarefa(
     const { error: errSol } = await gravador.from("tarefas").update({ solicitante: d.solicitante.trim().slice(0, 120) || null }).eq("id", tarefaId);
     if (errSol) avisoPasta = avisoPasta ?? AVISO_SOLICITANTE;
   }
-  // Colaborador: também à parte (migration 0070). Quem entra agora é avisado.
-  if (d.colaborador_id !== undefined) {
-    const { data: ant } = await supabase.from("tarefas").select("colaborador_id").eq("id", tarefaId).maybeSingle();
-    const anterior = (ant as { colaborador_id: string | null } | null)?.colaborador_id ?? null;
-    const novo = d.colaborador_id || null;
-    if (novo !== anterior) {
-      const { error: errColab } = await gravador.from("tarefas").update({ colaborador_id: novo }).eq("id", tarefaId);
-      if (errColab) avisoPasta = avisoPasta ?? AVISO_COLABORADOR;
-      else if (novo && novo !== user.id && servicoDisponivel()) {
-        await criarClienteAdmin().from("notificacoes").insert({
-          destinatario_id: novo,
+  // Colaboradores: também à parte (migrations 0070 e 0099). Quem entra agora é avisado.
+  let colabsDepois = colabsAntes;
+  if (d.colaboradores !== undefined) {
+    const novos = limparColaboradores(d.colaboradores, d.responsavel_id);
+    if (novos.join() !== colabsAntes.join()) {
+      const r = await gravarColaboradores(gravador, tarefaId, novos);
+      if (r.aviso) avisoPasta = avisoPasta ?? r.aviso;
+      colabsDepois = r.gravados ?? colabsAntes;
+      const entraram = colabsDepois.filter((id) => !colabsAntes.includes(id) && id !== user.id);
+      if (entraram.length > 0 && servicoDisponivel()) {
+        await criarClienteAdmin().from("notificacoes").insert(entraram.map((destinatario_id) => ({
+          destinatario_id,
           tipo: "tarefa",
           titulo: "Você foi incluído(a) como colaborador no card: " + titulo,
           link: "/operacional?tarefa=" + tarefaId,
-        });
+        })));
       }
     }
   }
@@ -349,15 +367,15 @@ export async function salvarTarefa(
     const solicitanteDepois = d.solicitante !== undefined ? d.solicitante.trim() || null : antesExtra.solicitante;
     if ((antesExtra.solicitante ?? null) !== solicitanteDepois) eventos.push({ campo: "solicitante", de: antesExtra.solicitante, para: solicitanteDepois });
     const respDepois = d.responsavel_id || null;
-    const colabDepois = d.colaborador_id !== undefined ? d.colaborador_id || null : antesExtra.colaborador_id;
     const respMudou = (antes.responsavel_id ?? null) !== respDepois;
-    const colabMudou = (antesExtra.colaborador_id ?? null) !== colabDepois;
+    const colabMudou = colabsAntes.join() !== colabsDepois.join();
     if ((respMudou || colabMudou) && servicoDisponivel()) {
-      const ids = [antes.responsavel_id, respDepois, antesExtra.colaborador_id, colabDepois].filter((x): x is string => !!x);
+      const ids = [antes.responsavel_id, respDepois, ...colabsAntes, ...colabsDepois].filter((x): x is string => !!x);
       const { data: ps } = await criarClienteAdmin().from("profiles").select("id, nome").in("id", ids);
       const nome = (id: string | null) => (id ? ((ps as { id: string; nome: string }[] | null) ?? []).find((p) => p.id === id)?.nome ?? null : null);
       if (respMudou) eventos.push({ campo: "responsavel", de: nome(antes.responsavel_id ?? null), para: nome(respDepois) });
-      if (colabMudou) eventos.push({ campo: "colaborador", de: nome(antesExtra.colaborador_id), para: nome(colabDepois) });
+      const nomesDe = (lista: string[]) => lista.map((id) => nome(id)).filter(Boolean).join(", ") || null;
+      if (colabMudou) eventos.push({ campo: "colaborador", de: nomesDe(colabsAntes), para: nomesDe(colabsDepois) });
     }
     await registrarEventosTarefa(tarefaId, user.id, eventos);
   } catch {
@@ -416,7 +434,7 @@ export interface NovoCard {
   link: string;
   pasta_raiz?: string | null;
   pasta_caminho?: string;
-  colaborador_id?: string | null;
+  colaboradores?: string[];
   link_site?: string;
   lembretes?: number[];
   solicitante: string;
@@ -483,16 +501,18 @@ export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro
   // Sem a migration 0073 o card é criado do mesmo jeito, só sem os lembretes.
   const lembretes = normalizarLembretes(d.lembretes);
   if (lembretes.length > 0) await admin.from("tarefas").update({ lembretes }).eq("id", id);
-  if (d.colaborador_id && d.colaborador_id !== responsavel) {
-    // Sem a migration 0070 o card é criado do mesmo jeito, só sem o colaborador.
-    const { error: errColab } = await admin.from("tarefas").update({ colaborador_id: d.colaborador_id }).eq("id", id);
-    if (!errColab && d.colaborador_id !== user.id) {
-      await admin.from("notificacoes").insert({
-        destinatario_id: d.colaborador_id,
+  const colabsNovos = limparColaboradores(d.colaboradores ?? [], responsavel);
+  if (colabsNovos.length > 0) {
+    // Sem a migration 0070 o card é criado do mesmo jeito, só sem colaborador (sem a 0099, só com o primeiro).
+    const { gravados } = await gravarColaboradores(admin, id, colabsNovos);
+    const avisados = (gravados ?? []).filter((x) => x !== user.id);
+    if (avisados.length > 0) {
+      await admin.from("notificacoes").insert(avisados.map((destinatario_id) => ({
+        destinatario_id,
         tipo: "tarefa",
         titulo: `Você foi incluído(a) como colaborador no card: ${titulo}`,
         link: "/operacional?tarefa=" + id,
-      });
+      })));
     }
   }
   if (responsavel && responsavel !== user.id) {

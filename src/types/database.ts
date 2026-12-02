@@ -116,6 +116,8 @@ export interface Tarefa {
   pasta_caminho?: string | null;
   /** Segunda pessoa no card: enxerga e edita como o responsável. */
   colaborador_id?: string | null;
+  /** Todos os colaboradores (migration 0099); `colaborador_id` repete o primeiro. */
+  colaboradores?: string[] | null;
   /** URL do nosso site (o `link` é a URL de referência). */
   link_site?: string | null;
   /** Quem pediu a tarefa, escolhido na lista do organograma (migration 0086). */

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Loader2, X } from "lucide-react";
 import { criarTarefaCard } from "./actions";
+import { SeletorColaboradores } from "./seletor-colaboradores";
 import { TAREFA_STATUS_META, type TarefaStatus } from "@/types";
 import { CampoPasta } from "./campo-pasta";
 import { SeletorLembretes } from "@/components/shared/seletor-lembretes";
@@ -40,7 +41,7 @@ export function NovoCardDialogo({
   const [descricao, setDescricao] = useState("");
   const [status, setStatus] = useState<TarefaStatus>(statusInicial);
   const [responsavel, setResponsavel] = useState(usuarioId);
-  const [colaborador, setColaborador] = useState("");
+  const [colaboradores, setColaboradores] = useState<string[]>([]);
   const [prazo, setPrazo] = useState("");
   const [prioridade, setPrioridade] = useState("");
   const [tag, setTag] = useState("");
@@ -78,7 +79,7 @@ export function NovoCardDialogo({
         prioridade: prioridade ? Number(prioridade) : null,
         tag,
         link,
-        colaborador_id: colaborador || null,
+        colaboradores: colaboradores.filter((x) => x !== responsavel),
         link_site: linkSite,
         solicitante,
         lembretes,
@@ -134,17 +135,8 @@ export function NovoCardDialogo({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="nc-colab">Colaborador</Label>
-            <Select id="nc-colab" value={colaborador} onChange={(e) => setColaborador(e.target.value)}>
-              <option value="">Sem colaborador</option>
-              {pessoas
-                .filter((p) => p.id !== (lideranca ? responsavel : usuarioId))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}
-                  </option>
-                ))}
-            </Select>
+            <Label htmlFor="nc-colab">Colaboradores</Label>
+            <SeletorColaboradores id="nc-colab" pessoas={pessoas} responsavelId={responsavel} valor={colaboradores} onChange={setColaboradores} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="nc-solic">Solicitante *</Label>

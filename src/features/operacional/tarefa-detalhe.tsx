@@ -14,6 +14,7 @@ import { ehRaiz, type RaizPasta, type Unidades } from "@/lib/pastas";
 import { AnexosTarefa } from "./anexos-tarefa";
 import { ItensEstoqueTarefa } from "./itens-estoque-tarefa";
 import { ConversaDoCard } from "./conversa-card";
+import { SeletorColaboradores } from "./seletor-colaboradores";
 import type { TarefaView, PessoaOpcao } from "./kanban-tarefas";
 import { TAREFA_STATUS_META, tarefaParada, type TarefaStatus } from "@/types";
 import { CamposParada } from "./campos-parada";
@@ -72,7 +73,7 @@ export function TarefaDetalhe({
   const [responsavelId, setResponsavelId] = useState(
     tarefa.responsavel_id ?? ""
   );
-  const [colaboradorId, setColaboradorId] = useState(tarefa.colaborador_id ?? "");
+  const [colaboradores, setColaboradores] = useState<string[]>(tarefa.colaboradores);
   const [prazo, setPrazo] = useState(diaBrasilia(tarefa.prazo));
   const [prioridade, setPrioridade] = useState(
     tarefa.prioridade ? String(tarefa.prioridade) : ""
@@ -103,10 +104,10 @@ export function TarefaDetalhe({
   const [pendente, startTransition] = useTransition();
   const { confirmar } = useDialogo();
   const alterado = JSON.stringify([
-    titulo, descricao, status, responsavelId, colaboradorId, prazo, prioridade, tag, link, linkSite,
+    titulo, descricao, status, responsavelId, colaboradores, prazo, prioridade, tag, link, linkSite,
     solicitante, lembretes, conteudo, pasta.raiz, pasta.caminho,
   ]) !== JSON.stringify([
-    tarefa.titulo, tarefa.descricao ?? "", tarefa.status, tarefa.responsavel_id ?? "", tarefa.colaborador_id ?? "",
+    tarefa.titulo, tarefa.descricao ?? "", tarefa.status, tarefa.responsavel_id ?? "", tarefa.colaboradores,
     diaBrasilia(tarefa.prazo), tarefa.prioridade ? String(tarefa.prioridade) : "", tarefa.tag ?? "", tarefa.link ?? "",
     tarefa.link_site ?? "", tarefa.solicitante ?? "", tarefa.lembretes, tarefa.conteudo ?? "",
     ehRaiz(tarefa.pasta_raiz) ? tarefa.pasta_raiz : "corporativo", tarefa.pasta_caminho ?? "",
@@ -173,7 +174,7 @@ export function TarefaDetalhe({
         conteudo,
         pasta_raiz: pasta.raiz,
         pasta_caminho: pasta.caminho,
-        colaborador_id: colaboradorId || null,
+        colaboradores: colaboradores.filter((x) => x !== responsavelId),
         link_site: linkSite,
         lembretes,
         solicitante,
@@ -212,8 +213,11 @@ export function TarefaDetalhe({
         solicitante: solicitante.trim() || null,
         lembretes,
         conteudo: conteudo || null,
-        colaborador_id: colaboradorId || null,
-        colaborador_nome: pessoas.find((p) => p.id === colaboradorId)?.nome ?? null,
+        colaboradores: colaboradores.filter((x) => x !== responsavelId),
+        colaboradores_nomes: colaboradores
+          .filter((x) => x !== responsavelId)
+          .map((x) => pessoas.find((p) => p.id === x)?.nome)
+          .filter((n): n is string => !!n),
         pasta_raiz: pasta.caminho.trim() ? pasta.raiz : null,
         pasta_caminho: pasta.caminho.trim().replace(/^\\+/, "") || null,
       });
@@ -307,17 +311,8 @@ export function TarefaDetalhe({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="td-colab">Colaborador</Label>
-              <Select id="td-colab" value={colaboradorId} onChange={(e) => setColaboradorId(e.target.value)}>
-                <option value="">Sem colaborador</option>
-                {pessoas
-                  .filter((p) => p.id !== responsavelId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nome}
-                    </option>
-                  ))}
-              </Select>
+              <Label htmlFor="td-colab">Colaboradores</Label>
+              <SeletorColaboradores id="td-colab" pessoas={pessoas} responsavelId={responsavelId} valor={colaboradores} onChange={setColaboradores} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="td-solic">Solicitante</Label>

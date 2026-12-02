@@ -59,7 +59,7 @@ function descrever(e: EventoTarefa): Linha {
     case "responsavel":
       return { ...base, icone: UserRound, cor: "bg-indigo-500", titulo: <>Responsável: <b>{dash(e.de)}</b> → <b>{dash(e.para)}</b></> };
     case "colaborador":
-      return { ...base, icone: UserRound, cor: "bg-indigo-400", titulo: <>Colaborador: <b>{dash(e.de)}</b> → <b>{dash(e.para)}</b></> };
+      return { ...base, icone: UserRound, cor: "bg-indigo-400", titulo: <>Colaboradores: <b>{dash(e.de)}</b> → <b>{dash(e.para)}</b></> };
     case "solicitante":
       return { ...base, icone: Tag, cor: "bg-teal-500", titulo: <>Solicitante: <b>{dash(e.de)}</b> → <b>{dash(e.para)}</b></> };
     case "prioridade":

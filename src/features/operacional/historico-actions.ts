@@ -4,6 +4,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
 import { MAX_COMENTARIO, type EventoTarefa } from "./historico-tipos";
+import { colaboradoresDe } from "./colaboradores";
 
 /** Linha do tempo de uma tarefa (da mais recente para a mais antiga). Só quem enxerga a tarefa lê o histórico. */
 export async function historicoDaTarefa(tarefaId: string): Promise<{ eventos: EventoTarefa[]; semTabela?: boolean }> {
@@ -36,7 +37,7 @@ export async function historicoDaTarefa(tarefaId: string): Promise<{ eventos: Ev
 
 /**
  * Comentário no card: fica na linha do tempo (campo "comentario", texto em `detalhe`). Comenta quem enxerga a tarefa;
- * responsável e colaborador são avisados.
+ * responsável e colaboradores são avisados.
  */
 export async function comentarTarefa(tarefaId: string, texto: string): Promise<{ ok?: boolean; erro?: string }> {
   const supabase = await criarClienteServidor();
@@ -67,8 +68,8 @@ export async function comentarTarefa(tarefaId: string, texto: string): Promise<{
 
   // O aviso é complementar: o comentário já está salvo.
   try {
-    const t = tarefa as { titulo: string; responsavel_id: string | null; colaborador_id?: string | null };
-    const destinatarios = Array.from(new Set([t.responsavel_id, t.colaborador_id])).filter((id): id is string => !!id && id !== user.id);
+    const t = tarefa as { titulo: string; responsavel_id: string | null; colaborador_id?: string | null; colaboradores?: string[] | null };
+    const destinatarios = Array.from(new Set([t.responsavel_id, ...colaboradoresDe(t)])).filter((id): id is string => !!id && id !== user.id);
     if (destinatarios.length > 0) {
       const titulo = "Novo comentário no card: " + t.titulo;
       const link = "/operacional?tarefa=" + tarefaId;

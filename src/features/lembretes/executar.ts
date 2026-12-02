@@ -1,5 +1,6 @@
 import { STATUS_ATIVOS } from "@/types";
 import "server-only";
+import { colaboradoresDe } from "@/features/operacional/colaboradores";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
 import { normalizarLembretes, quandoLembrete } from "@/lib/lembretes";
@@ -48,16 +49,16 @@ export async function executarLembretes(agora = new Date()): Promise<ResultadoLe
   // ---- Tarefas: prazo ----
   const { data: tarefas, error: erroTarefas } = await admin
     .from("tarefas")
-    .select("id, titulo, prazo, responsavel_id, colaborador_id, lembretes")
+    .select("*")
     .in("status", STATUS_ATIVOS)
     .not("prazo", "is", null)
     .neq("lembretes", "{}");
   if (erroTarefas) return { ...resultado, erro: "Rode a migration 0073 no Supabase." };
 
-  for (const t of (tarefas as { id: string; titulo: string; prazo: string; responsavel_id: string | null; colaborador_id: string | null; lembretes: number[] }[] | null) ?? []) {
+  for (const t of (tarefas as { id: string; titulo: string; prazo: string; responsavel_id: string | null; colaborador_id?: string | null; colaboradores?: string[] | null; lembretes: number[] }[] | null) ?? []) {
     const dias = emDias(diaBR(new Date(t.prazo)), hoje);
     if (!normalizarLembretes(t.lembretes).includes(dias)) continue;
-    const ok = await avisar("tarefa", t.id, dias, [t.responsavel_id ?? "", t.colaborador_id ?? ""], `Lembrete: o prazo de “${t.titulo}” é ${quandoLembrete(dias)}.`, "/operacional?tarefa=" + t.id);
+    const ok = await avisar("tarefa", t.id, dias, [t.responsavel_id ?? "", ...colaboradoresDe(t)], `Lembrete: o prazo de “${t.titulo}” é ${quandoLembrete(dias)}.`, "/operacional?tarefa=" + t.id);
     if (ok) resultado.tarefas++;
   }
 
