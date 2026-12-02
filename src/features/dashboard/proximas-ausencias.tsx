@@ -4,6 +4,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { hojeSP } from "@/features/divulgacao/tipos";
 import { proximoDiaUtil, rotuloTipo, textoPeriodo, textoRetorno } from "@/features/folgas/tipos";
 import { CarrosselAusencias, type ItemAusencia } from "./carrossel-ausencias";
+import { EscalaProximosFeriados, type EscaladoDashboard } from "./escala-proximos";
 
 /** Quantos dias à frente o quadro olha (cobre a próxima semana e o próximo mês). */
 const DIAS_A_FRENTE = 45;
@@ -46,19 +47,25 @@ export async function ProximasAusencias() {
 
   const lerFolgas = (colunas: string) =>
     supabase.from("folgas").select(colunas).gte("fim", hoje).lte("inicio", limite).order("inicio", { ascending: true });
-  const [feriasR, folgasComRetorno, pessoasR, extrasR] = await Promise.all([
+  const lerEscala = (colunas: string) => supabase.from("escala_feriados").select(colunas).gte("data", hoje);
+  const [feriasR, folgasComRetorno, pessoasR, extrasR, escalaComModalidade, avisosR] = await Promise.all([
     supabase.from("ferias").select("id, profile_id, inicio, fim").gte("fim", hoje).lte("inicio", limite).order("inicio", { ascending: true }),
     lerFolgas("id, profile_id, tipo, inicio, fim, retorno"),
     supabase.from("profiles").select("id, nome"),
-    supabase.from("feriados_extras").select("data").gte("data", hoje),
+    supabase.from("feriados_extras").select("data, nome").gte("data", hoje),
+    lerEscala("data, profile_id, modalidade"),
+    supabase.from("escala_avisos").select("data").gte("data", hoje),
   ]);
+  // Antes da migration 0089 não existe a coluna "modalidade"; sem a 0067 não há escala (o bloco não aparece).
+  const escalaR = escalaComModalidade.error ? await lerEscala("data, profile_id") : escalaComModalidade;
   // Antes da migration 0091 não existe a coluna "retorno"; sem a 0090 não existe a tabela (o quadro mostra só as férias).
   const folgasR = folgasComRetorno.error ? await lerFolgas("id, profile_id, tipo, inicio, fim") : folgasComRetorno;
 
   const nomes = new Map(((pessoasR.data as { id: string; nome: string }[] | null) ?? []).map((p) => [p.id, p.nome]));
   const primeiro = (id: string) => (nomes.get(id) ?? "—").split(" ").slice(0, 2).join(" ");
 
-  const extras = ((extrasR.data as { data: string }[] | null) ?? []).map((e) => e.data);
+  const feriadosExtras = (extrasR.data as { data: string; nome: string }[] | null) ?? [];
+  const extras = feriadosExtras.map((e) => e.data);
 
   const lista: Ausencia[] = [
     ...((feriasR.data as { id: string; profile_id: string; inicio: string; fim: string }[] | null) ?? []).map((f) => ({
@@ -109,6 +116,9 @@ export async function ProximasAusencias() {
           <Link href="/gestao/ferias" className="inline-flex items-center gap-1 text-primary hover:underline">
             Férias <ArrowRight className="size-3" />
           </Link>
+          <Link href="/gestao/feriados" className="inline-flex items-center gap-1 text-primary hover:underline">
+            Escala <ArrowRight className="size-3" />
+          </Link>
         </div>
       </div>
 
@@ -116,6 +126,17 @@ export async function ProximasAusencias() {
         <p className="rounded-lg border border-dashed py-6 text-center text-sm text-muted-foreground">Ninguém com folga ou férias programadas nesse período.</p>
       ) : (
         <CarrosselAusencias itens={itens} />
+      )}
+
+      {escalaR.error ? null : (
+        <EscalaProximosFeriados
+          hoje={hoje}
+          limite={limite}
+          extras={feriadosExtras}
+          escala={(escalaR.data as unknown as EscaladoDashboard[] | null) ?? []}
+          avisados={((avisosR.data as { data: string }[] | null) ?? []).map((a) => a.data)}
+          nome={primeiro}
+        />
       )}
     </section>
   );
