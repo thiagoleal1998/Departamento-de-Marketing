@@ -5,13 +5,14 @@ import { AlertTriangle, BellRing, Building2, CalendarPlus, Check, ChevronDown, H
 import { useDialogo } from "@/components/shared/dialogo-provider";
 import { adicionarFeriadoExtra, avisarFolga, definirEscala, removerFeriadoExtra } from "./actions";
 import { caiNoFimDeSemana, dataBr, diaDaSemana, type Feriado } from "./calendario";
-import { MODALIDADES, ROTULO_MODALIDADE, modalidadeOuPadrao, type ItemEscala, type Modalidade } from "./modalidade";
+import { HORARIOS, MODALIDADES, ROTULO_MODALIDADE, erroJornada, horaOuVazio, modalidadeOuPadrao, textoJornada, type ItemEscala, type Modalidade } from "./modalidade";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { rotuloTipo, textoPeriodo } from "@/features/folgas/tipos";
 import { InputData } from "@/components/ui/input-data";
+import { Select } from "@/components/ui/select";
 
 export interface Escalado {
   id: string;
@@ -19,7 +20,12 @@ export interface Escalado {
   profile_id: string;
   /** Presencial ou home office (ausente antes da migration 0089: vale presencial). */
   modalidade?: Modalidade;
+  /** Jornada de trabalho (ausente antes da migration 0098 ou quando não informada). */
+  jornada_inicio?: string | null;
+  jornada_fim?: string | null;
 }
+type Jornada = { inicio: string; fim: string };
+const SEM_JORNADA: Jornada = { inicio: "", fim: "" };
 export interface PeriodoFerias {
   profile_id: string;
   inicio: string;
@@ -85,6 +91,29 @@ function EtiquetaModalidade({ modalidade }: { modalidade: Modalidade }) {
   );
 }
 
+/** Entrada e saída, de meia em meia hora. */
+function CamposJornada({ valor, onChange, rotulo }: { valor: Jornada; onChange: (j: Jornada) => void; rotulo: string }) {
+  const campo = (chave: keyof Jornada, nome: string) => (
+    <div className="w-24">
+      <Select value={valor[chave]} onChange={(e) => onChange({ ...valor, [chave]: e.target.value })} aria-label={`${nome} ${rotulo}`} className="h-8 px-2 text-xs">
+        <option value="">{nome}</option>
+        {HORARIOS.map((h) => (
+          <option key={h.valor} value={h.valor}>
+            {h.rotulo}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      {campo("inicio", "Entrada")}
+      às
+      {campo("fim", "Saída")}
+    </div>
+  );
+}
+
 /** Menu para escolher quem fica de plantão e COMO (presencial ou home office); só grava ao salvar. */
 function MenuEscala({
   pessoas,
@@ -106,11 +135,16 @@ function MenuEscala({
   const daEscala = () => Object.fromEntries(atuais.map((a) => [a.id, a.modalidade])) as Record<string, Modalidade>;
   const [sel, setSel] = useState<Record<string, Modalidade>>(daEscala);
   const ref = useRef<HTMLDivElement>(null);
+  const dasJornadas = () => Object.fromEntries(atuais.map((a) => [a.id, { inicio: a.inicio ?? "", fim: a.fim ?? "" }])) as Record<string, Jornada>;
+  const [jornadas, setJornadas] = useState<Record<string, Jornada>>(dasJornadas);
+  const [geral, setGeral] = useState<Jornada>(SEM_JORNADA);
 
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false);
+      const alvo = e.target as Element;
+      if (alvo.closest?.("[data-select-lista]")) return; // lista de horários (fica fora do menu)
+      if (ref.current && !ref.current.contains(alvo)) setAberto(false);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAberto(false);
@@ -140,8 +174,14 @@ function MenuEscala({
     ids.length !== atuais.length ||
     ids.some((id) => {
       const a = atuais.find((x) => x.id === id);
-      return !a || a.modalidade !== sel[id];
+      const j = jornadas[id] ?? SEM_JORNADA;
+      return !a || a.modalidade !== sel[id] || (a.inicio ?? "") !== j.inicio || (a.fim ?? "") !== j.fim;
     });
+  const erroHorario = ids.map((id) => erroJornada(jornadas[id]?.inicio, jornadas[id]?.fim)).find(Boolean);
+  const aplicarGeral = (j: Jornada) => {
+    setGeral(j);
+    if (j.inicio && j.fim) setJornadas((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, j])) }));
+  };
   const emHome = ids.filter((id) => sel[id] === "home_office").length;
 
   return (
@@ -155,6 +195,8 @@ function MenuEscala({
         aria-expanded={aberto}
         onClick={() => {
           setSel(daEscala());
+          setJornadas(dasJornadas());
+          setGeral(SEM_JORNADA);
           setAberto((a) => !a);
         }}
       >
@@ -162,7 +204,7 @@ function MenuEscala({
         <ChevronDown className={cn("size-3.5 transition-transform", aberto && "rotate-180")} />
       </Button>
       {aberto ? (
-        <div className="absolute left-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl">
+        <div className="absolute left-0 z-50 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl">
           <button
             type="button"
             onClick={() => setSel(todos ? {} : Object.fromEntries(pessoas.map((p) => [p.id, sel[p.id] ?? "presencial"])) as Record<string, Modalidade>)}
@@ -186,11 +228,12 @@ function MenuEscala({
             {ids.length === 0 ? <Check className="size-4 text-primary" /> : null}
           </button>
           <div className="my-1 h-px bg-border" />
-          <ul className="max-h-64 overflow-y-auto">
+          <ul className="max-h-72 overflow-y-auto">
             {pessoas.map((p) => {
               const on = p.id in sel;
               return (
-                <li key={p.id} className={cn("flex items-center gap-2 rounded-lg pr-1.5 transition-colors", on && "bg-primary/10")}>
+                <li key={p.id} className={cn("rounded-lg transition-colors", on && "bg-primary/10")}>
+                  <div className="flex items-center gap-2 pr-1.5">
                   <button type="button" onClick={() => alternar(p.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted">
                     <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold", on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                       {iniciais(p.nome)}
@@ -206,6 +249,13 @@ function MenuEscala({
                     {on ? <Check className="size-4 shrink-0 text-primary" /> : null}
                   </button>
                   {on ? <SeletorModalidade valor={sel[p.id]} onChange={(m) => definir(p.id, m)} rotulo={`Modalidade de ${p.nome}`} /> : null}
+                  </div>
+                  {on ? (
+                    <div className="flex items-center gap-2 pb-2 pl-[3.25rem] pr-1.5">
+                      <span className="text-[11px] text-muted-foreground">Jornada</span>
+                      <CamposJornada valor={jornadas[p.id] ?? SEM_JORNADA} onChange={(j) => setJornadas((s) => ({ ...s, [p.id]: j }))} rotulo={`de ${p.nome}`} />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -219,8 +269,13 @@ function MenuEscala({
               <button type="button" onClick={() => todosComo("home_office")} className="rounded-full border px-2.5 py-0.5 font-medium hover:bg-muted">
                 Home office
               </button>
+              <div className="flex w-full items-center gap-2 pt-1">
+                Mesma jornada:
+                <CamposJornada valor={geral} onChange={aplicarGeral} rotulo="de todos os escalados" />
+              </div>
             </div>
           ) : null}
+          {erroHorario ? <p className="px-2 pt-1 text-xs text-destructive">{erroHorario}</p> : null}
           <div className="mt-1 flex items-center justify-between gap-2 border-t p-2">
             <span className="text-xs text-muted-foreground">
               {ids.length} escalado(s){ids.length > 0 ? ` · ${emHome} em home office` : ""}
@@ -229,9 +284,9 @@ function MenuEscala({
               type="button"
               size="sm"
               className="h-8"
-              disabled={pendente || !mudou}
+              disabled={pendente || !mudou || !!erroHorario}
               onClick={() => {
-                onSalvar(ids.map((id) => ({ id, modalidade: sel[id] })));
+                onSalvar(ids.map((id) => ({ id, modalidade: sel[id], inicio: jornadas[id]?.inicio || null, fim: jornadas[id]?.fim || null })));
                 setAberto(false);
               }}
             >
@@ -429,6 +484,7 @@ export function EscalaPainel({
                             {conflito ? <AlertTriangle className="size-3.5 text-amber-600" /> : null}
                             {nome.get(e.profile_id) ?? "—"}
                             <EtiquetaModalidade modalidade={modalidadeOuPadrao(e.modalidade)} />
+                            {textoJornada(e.jornada_inicio, e.jornada_fim) ? <span className="text-[11px] font-medium text-muted-foreground">{textoJornada(e.jornada_inicio, e.jornada_fim)}</span> : null}
                             {conflito ? <span className="text-[11px] text-amber-700">({conflito})</span> : null}
                           </span>
                         );
@@ -437,11 +493,11 @@ export function EscalaPainel({
                         <>
                           <MenuEscala
                             key={escalados
-                              .map((e) => e.profile_id + ":" + modalidadeOuPadrao(e.modalidade))
+                              .map((e) => [e.profile_id, modalidadeOuPadrao(e.modalidade), e.jornada_inicio, e.jornada_fim].join(":"))
                               .sort()
                               .join(",")}
                             pessoas={pessoas}
-                            atuais={escalados.map((e) => ({ id: e.profile_id, modalidade: modalidadeOuPadrao(e.modalidade) }))}
+                            atuais={escalados.map((e) => ({ id: e.profile_id, modalidade: modalidadeOuPadrao(e.modalidade), inicio: horaOuVazio(e.jornada_inicio), fim: horaOuVazio(e.jornada_fim) }))}
                             ausencia={(id) => ausencia(id, f.data)}
                             pendente={pendente}
                             onSalvar={(itens) => salvarEscala(f, itens)}

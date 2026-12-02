@@ -1,11 +1,13 @@
 import { cn } from "@/lib/utils";
 import { caiNoFimDeSemana, dataBr, diaDaSemana, feriadosDoAno } from "@/features/feriados/calendario";
-import { ROTULO_MODALIDADE, modalidadeOuPadrao, type Modalidade } from "@/features/feriados/modalidade";
+import { ROTULO_MODALIDADE, modalidadeOuPadrao, textoJornada, type Modalidade } from "@/features/feriados/modalidade";
 
 export interface EscaladoDashboard {
   data: string;
   profile_id: string;
   modalidade?: Modalidade;
+  jornada_inicio?: string | null;
+  jornada_fim?: string | null;
 }
 
 /** Feriados e pontos facultativos do período (um item por data). Sem nenhum no período, mostra o próximo. */
@@ -62,7 +64,7 @@ export function EscalaProximosFeriados({
                   {plantao.map((e) => (
                     <li key={e.profile_id} className="flex items-baseline justify-between gap-2">
                       <span className="truncate">{nome(e.profile_id)}</span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">{ROTULO_MODALIDADE[modalidadeOuPadrao(e.modalidade)]}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{[ROTULO_MODALIDADE[modalidadeOuPadrao(e.modalidade)], textoJornada(e.jornada_inicio, e.jornada_fim)].filter(Boolean).join(" · ")}</span>
                     </li>
                   ))}
                 </ul>

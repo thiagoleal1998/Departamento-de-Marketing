@@ -53,11 +53,13 @@ export async function ProximasAusencias() {
     lerFolgas("id, profile_id, tipo, inicio, fim, retorno"),
     supabase.from("profiles").select("id, nome"),
     supabase.from("feriados_extras").select("data, nome").gte("data", hoje),
-    lerEscala("data, profile_id, modalidade"),
+    lerEscala("data, profile_id, modalidade, jornada_inicio, jornada_fim"),
     supabase.from("escala_avisos").select("data").gte("data", hoje),
   ]);
   // Antes da migration 0089 não existe a coluna "modalidade"; sem a 0067 não há escala (o bloco não aparece).
-  const escalaR = escalaComModalidade.error ? await lerEscala("data, profile_id") : escalaComModalidade;
+  let escalaR = escalaComModalidade;
+  if (escalaR.error) escalaR = await lerEscala("data, profile_id, modalidade");
+  if (escalaR.error) escalaR = await lerEscala("data, profile_id");
   // Antes da migration 0091 não existe a coluna "retorno"; sem a 0090 não existe a tabela (o quadro mostra só as férias).
   const folgasR = folgasComRetorno.error ? await lerFolgas("id, profile_id, tipo, inicio, fim") : folgasComRetorno;
 

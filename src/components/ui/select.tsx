@@ -216,6 +216,7 @@ const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HT
         ? createPortal(
             <div
               ref={lista}
+              data-select-lista // menus que fecham ao clicar fora precisam reconhecer a lista (ela fica num portal)
               style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}
               className="z-[200] flex flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl ring-1 ring-black/5 animate-in fade-in-0 zoom-in-95 duration-150"
             >

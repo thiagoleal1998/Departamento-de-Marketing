@@ -128,6 +128,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0098 | `escala_feriados.jornada_inicio` e `jornada_fim` |
 | 0097 | Status `suspensa` e `cancelada` das tarefas e `tarefas.status_motivo` |
 | 0096 | `chat_solicitacoes.link_cta`: link do botão (CTA) nas solicitações do chat |
 | 0094 | Linhas Diretoria, Gerência e Supervisão em `setores` |
@@ -197,6 +198,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.85.0** | Escala de feriados: **jornada de trabalho** de cada escalado (ex.: 9h às 19h), individual ou a mesma para todos (migration 0098) |
 | **1.84.0** | Dashboard da liderança: **escala dos próximos feriados** junto das folgas e férias, com “Não definida” quando falta escalar |
 | **1.83.0** | Escala de feriados: cada data mostra quem **já estará de férias ou de folga**, e o menu de escala avisa |
 | **1.82.0** | Tarefas: quem escreveu pode **editar o comentário**; a linha do tempo mostra quando foi editado |

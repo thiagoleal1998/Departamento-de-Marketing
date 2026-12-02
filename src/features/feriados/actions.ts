@@ -6,13 +6,14 @@ import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
 import { dataBr } from "./calendario";
 import { registrarAcao } from "@/features/atividade/registro";
-import { ROTULO_MODALIDADE, modalidadeOuPadrao, type ItemEscala } from "./modalidade";
+import { ROTULO_MODALIDADE, erroJornada, horaOuVazio, modalidadeOuPadrao, textoJornada, type ItemEscala } from "./modalidade";
 
 type Resultado = { ok?: boolean; erro?: string; avisados?: number; aviso?: string };
 const MIGRACAO = "A escala de feriados ainda não foi ativada no banco (migration 0067).";
 const semTabela = (c?: string) => c === "42P01" || c === "PGRST205";
 const semColuna = (c?: string) => c === "42703" || c === "PGRST204";
 const AVISO_MODALIDADE = "A escala foi salva, mas a modalidade (presencial ou home office) não: falta rodar a migration 0089 no Supabase.";
+const AVISO_JORNADA = "A escala foi salva, mas a jornada de trabalho não: falta rodar a migration 0098 no Supabase.";
 const ehData = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 async function lideranca() {
@@ -53,9 +54,14 @@ export async function definirEscala(data: string, nomeFeriado: string, itens: It
 
   // Antes da migration 0089 a coluna "modalidade" não existe: lê sem ela e trata todos como presenciais.
   let comColuna = true;
-  type Lido = { id: string; profile_id: string; modalidade?: string };
+  type Lido = { id: string; profile_id: string; modalidade?: string; jornada_inicio?: string | null; jornada_fim?: string | null };
   type Leitura = { data: Lido[] | null; error: { code?: string } | null };
-  let lidos = (await l.supabase.from("escala_feriados").select("id, profile_id, modalidade").eq("data", data)) as unknown as Leitura;
+  let comJornada = true;
+  let lidos = (await l.supabase.from("escala_feriados").select("id, profile_id, modalidade, jornada_inicio, jornada_fim").eq("data", data)) as unknown as Leitura;
+  if (lidos.error && semColuna(lidos.error.code)) {
+    comJornada = false; // sem a migration 0098
+    lidos = (await l.supabase.from("escala_feriados").select("id, profile_id, modalidade").eq("data", data)) as unknown as Leitura;
+  }
   if (lidos.error && semColuna(lidos.error.code)) {
     comColuna = false;
     lidos = (await l.supabase.from("escala_feriados").select("id, profile_id").eq("data", data)) as unknown as Leitura;
@@ -65,11 +71,20 @@ export async function definirEscala(data: string, nomeFeriado: string, itens: It
 
   // Uma pessoa só aparece uma vez (vale a última escolha).
   const novos = new Map<string, ItemEscala>();
-  for (const i of itens) novos.set(i.id, { id: i.id, modalidade: modalidadeOuPadrao(i.modalidade) });
+  for (const i of itens) {
+    const erro = erroJornada(i.inicio, i.fim);
+    if (erro) return { erro };
+    novos.set(i.id, { id: i.id, modalidade: modalidadeOuPadrao(i.modalidade), inicio: horaOuVazio(i.inicio), fim: horaOuVazio(i.fim) });
+  }
   const lista = Array.from(novos.values());
   const entrando = lista.filter((i) => !existentes.some((e) => e.profile_id === i.id));
   const saindo = existentes.filter((e) => !novos.has(e.profile_id));
-  const mudaram = lista.filter((i) => existentes.some((e) => e.profile_id === i.id && e.modalidade !== i.modalidade));
+  const jornadaDiferente = (i: ItemEscala) => {
+    const e = existentes.find((x) => x.profile_id === i.id);
+    return horaOuVazio(e?.jornada_inicio) !== (i.inicio ?? "") || horaOuVazio(e?.jornada_fim) !== (i.fim ?? "");
+  };
+  const comJornadaNova = lista.filter(jornadaDiferente);
+  const mudaram = lista.filter((i) => existentes.some((e) => e.profile_id === i.id && (e.modalidade !== i.modalidade || jornadaDiferente(i))));
 
   let aviso: string | undefined;
   if (entrando.length > 0) {
@@ -91,17 +106,28 @@ export async function definirEscala(data: string, nomeFeriado: string, itens: It
       if (error) return { erro: "Não foi possível mudar a modalidade." };
     }
   }
+  // Jornada: gravada à parte, para a escala continuar salvando sem a migration 0098.
+  const jornadaSalva = comJornada || !lista.some((i) => i.inicio);
+  for (const i of comJornada ? comJornadaNova : []) {
+    const { error } = await l.supabase.from("escala_feriados").update({ jornada_inicio: i.inicio || null, jornada_fim: i.fim || null }).eq("data", data).eq("profile_id", i.id);
+    if (error) return { erro: "Não foi possível salvar a jornada." };
+  }
   const algumaHomeOffice = lista.some((i) => i.modalidade === "home_office");
   if (!comColuna && algumaHomeOffice) aviso = AVISO_MODALIDADE;
+  if (!jornadaSalva) aviso = aviso ?? AVISO_JORNADA;
 
   const nome = nomeFeriado.slice(0, 120);
-  const quem = (i: ItemEscala) => (comColuna ? ` — ${ROTULO_MODALIDADE[i.modalidade].toLowerCase()}` : "");
+  const horario = (i: ItemEscala) => {
+    const t = jornadaSalva ? textoJornada(i.inicio, i.fim) : "";
+    return t ? `, ${t}` : "";
+  };
+  const quem = (i: ItemEscala) => (comColuna ? ` — ${ROTULO_MODALIDADE[i.modalidade].toLowerCase()}` : "") + horario(i);
   for (const i of entrando.filter((x) => x.id !== l.user!.id)) {
     await avisar([i.id], `Você está escalado(a) no feriado: ${nome} (${dataBr(data)})${quem(i)}.`);
   }
   if (comColuna) {
     for (const i of mudaram.filter((x) => x.id !== l.user!.id)) {
-      await avisar([i.id], `Sua escala no feriado ${nome} (${dataBr(data)}) mudou: ${ROTULO_MODALIDADE[i.modalidade].toLowerCase()}.`);
+      await avisar([i.id], `Sua escala no feriado ${nome} (${dataBr(data)}) mudou: ${ROTULO_MODALIDADE[i.modalidade].toLowerCase()}${horario(i)}.`);
     }
   }
   const resumo = lista.length > 0 ? ` · ${lista.filter((i) => i.modalidade === "home_office").length} em home office` : "";

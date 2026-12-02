@@ -21,7 +21,7 @@ export default async function EscalaFeriadosPage() {
 
   const lerEscala = (colunas: string) => supabase.from("escala_feriados").select(colunas).gte("data", hoje).lte("data", `${anoAtual + 1}-12-31`);
   const [escalaComModalidade, extrasR, feriasR, folgasR, pessoasR, avisosR] = await Promise.all([
-    lerEscala("id, data, profile_id, modalidade"),
+    lerEscala("id, data, profile_id, modalidade, jornada_inicio, jornada_fim"),
     supabase.from("feriados_extras").select("id, data, nome").gte("data", hoje).lte("data", `${anoAtual + 1}-12-31`),
     supabase.from("ferias").select("profile_id, inicio, fim").gte("fim", hoje).lte("inicio", `${anoAtual + 1}-12-31`),
     // Só período e tipo: a justificativa da folga não vem para esta tela.
@@ -31,7 +31,10 @@ export default async function EscalaFeriadosPage() {
   ]);
 
   // Antes da migration 0089 a coluna "modalidade" não existe: lê sem ela (todos aparecem como presencial).
-  const escalaR = escalaComModalidade.error ? await lerEscala("id, data, profile_id") : escalaComModalidade;
+  // Sem a 0098 não há jornada; sem a 0089 também não há modalidade.
+  let escalaR = escalaComModalidade;
+  if (escalaR.error) escalaR = await lerEscala("id, data, profile_id, modalidade");
+  if (escalaR.error) escalaR = await lerEscala("id, data, profile_id");
 
   // Feriados que restam do ano em curso e todos os do ano seguinte, mais os extras cadastrados.
   const base: Feriado[] = [...feriadosDoAno(anoAtual), ...feriadosDoAno(anoAtual + 1)].filter((f) => f.data >= hoje);
