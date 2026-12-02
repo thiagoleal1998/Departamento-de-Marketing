@@ -197,6 +197,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.83.0** | Escala de feriados: cada data mostra quem **já estará de férias ou de folga**, e o menu de escala avisa |
 | **1.82.0** | Tarefas: quem escreveu pode **editar o comentário**; a linha do tempo mostra quando foi editado |
 | **1.81.0** | Tarefas: **comentários** no card, exibidos na linha do tempo, com aviso para responsável e colaborador |
 | **1.80.0** | Tarefas: status **Suspenso** e **Cancelado**, com motivo obrigatório e prova opcional de quem solicitou (migration 0097) |

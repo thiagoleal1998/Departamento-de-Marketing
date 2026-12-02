@@ -4,7 +4,7 @@ import { ehLideranca } from "@/lib/permissions";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { GestaoAbas } from "@/features/perfis/gestao-abas";
 import { feriadosDoAno, type Feriado } from "@/features/feriados/calendario";
-import { EscalaPainel, type Escalado, type PeriodoFerias } from "@/features/feriados/escala-painel";
+import { EscalaPainel, type Escalado, type PeriodoFerias, type PeriodoFolga } from "@/features/feriados/escala-painel";
 import { hojeSP } from "@/features/divulgacao/tipos";
 import { PageHeader } from "@/components/shared/page-header";
 
@@ -20,10 +20,12 @@ export default async function EscalaFeriadosPage() {
   const supabase = await criarClienteServidor();
 
   const lerEscala = (colunas: string) => supabase.from("escala_feriados").select(colunas).gte("data", hoje).lte("data", `${anoAtual + 1}-12-31`);
-  const [escalaComModalidade, extrasR, feriasR, pessoasR, avisosR] = await Promise.all([
+  const [escalaComModalidade, extrasR, feriasR, folgasR, pessoasR, avisosR] = await Promise.all([
     lerEscala("id, data, profile_id, modalidade"),
     supabase.from("feriados_extras").select("id, data, nome").gte("data", hoje).lte("data", `${anoAtual + 1}-12-31`),
     supabase.from("ferias").select("profile_id, inicio, fim").gte("fim", hoje).lte("inicio", `${anoAtual + 1}-12-31`),
+    // Só período e tipo: a justificativa da folga não vem para esta tela.
+    supabase.from("folgas").select("profile_id, tipo, inicio, fim").gte("fim", hoje).lte("inicio", `${anoAtual + 1}-12-31`),
     supabase.from("profiles").select("id, nome").eq("ativo", true).order("nome", { ascending: true }),
     supabase.from("escala_avisos").select("data").gte("data", hoje),
   ]);
@@ -50,6 +52,7 @@ export default async function EscalaFeriadosPage() {
         escala={(escalaR.data as unknown as Escalado[] | null) ?? []}
         pessoas={(pessoasR.data as { id: string; nome: string }[] | null) ?? []}
         ferias={(feriasR.data as PeriodoFerias[] | null) ?? []}
+        folgas={(folgasR.data as PeriodoFolga[] | null) ?? []}
         hoje={hoje}
         indisponivel={Boolean(escalaR.error)}
         avisados={((avisosR.data as { data: string }[] | null) ?? []).map((a) => a.data)}

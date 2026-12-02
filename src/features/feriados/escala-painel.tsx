@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { rotuloTipo, textoPeriodo } from "@/features/folgas/tipos";
 import { InputData } from "@/components/ui/input-data";
 
 export interface Escalado {
@@ -23,6 +24,10 @@ export interface PeriodoFerias {
   profile_id: string;
   inicio: string;
   fim: string;
+}
+
+export interface PeriodoFolga extends PeriodoFerias {
+  tipo: string;
 }
 
 const ROTULO = { nacional: "Feriado nacional", facultativo: "Ponto facultativo", extra: "Feriado extra" } as const;
@@ -84,14 +89,15 @@ function EtiquetaModalidade({ modalidade }: { modalidade: Modalidade }) {
 function MenuEscala({
   pessoas,
   atuais,
-  deFerias,
+  ausencia,
   pendente,
   onSalvar,
   rotulo,
 }: {
   pessoas: { id: string; nome: string }[];
   atuais: ItemEscala[];
-  deFerias: (id: string) => boolean;
+  /** "de férias" ou "de folga" nesta data; null se a pessoa estiver disponível. */
+  ausencia: (id: string) => string | null;
   pendente: boolean;
   onSalvar: (itens: ItemEscala[]) => void;
   rotulo: string;
@@ -191,9 +197,9 @@ function MenuEscala({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{p.nome}</span>
-                      {deFerias(p.id) ? (
+                      {ausencia(p.id) ? (
                         <span className="flex items-center gap-1 text-[11px] text-amber-700">
-                          <AlertTriangle className="size-3" /> de férias nesta data
+                          <AlertTriangle className="size-3" /> {ausencia(p.id)} nesta data
                         </span>
                       ) : null}
                     </span>
@@ -238,12 +244,13 @@ function MenuEscala({
   );
 }
 
-/** Escala de feriados: quem fica de plantão em cada data (aviso se a pessoa estiver de férias). */
+/** Escala de feriados: quem fica de plantão em cada data (mostra quem já está de férias ou de folga e avisa se escalar alguém ausente). */
 export function EscalaPainel({
   feriados,
   escala,
   pessoas,
   ferias,
+  folgas = [],
   hoje,
   indisponivel,
   avisados = [],
@@ -252,6 +259,7 @@ export function EscalaPainel({
   escala: Escalado[];
   pessoas: { id: string; nome: string }[];
   ferias: PeriodoFerias[];
+  folgas?: PeriodoFolga[];
   hoje: string;
   indisponivel?: boolean;
   avisados?: string[];
@@ -263,7 +271,22 @@ export function EscalaPainel({
   const [erro, setErro] = useState<string | null>(null);
   const nome = new Map(pessoas.map((p) => [p.id, p.nome]));
 
-  const deFerias = (profileId: string, data: string) => ferias.some((f) => f.profile_id === profileId && f.inicio <= data && data <= f.fim);
+  const cobre = (p: PeriodoFerias, data: string) => p.inicio <= data && data <= p.fim;
+  const ausencia = (profileId: string, data: string) =>
+    ferias.some((f) => f.profile_id === profileId && cobre(f, data))
+      ? "de férias"
+      : folgas.some((f) => f.profile_id === profileId && cobre(f, data))
+        ? "de folga"
+        : null;
+  // Quem já está fora na data, por férias ou folga lançada (só pessoas ativas).
+  const ausentes = (data: string) =>
+    [
+      ...ferias.map((p) => ({ p, rotulo: "Férias" })),
+      ...folgas.map((p) => ({ p, rotulo: rotuloTipo(p.tipo) })),
+    ]
+      .filter(({ p }) => cobre(p, data) && nome.has(p.profile_id))
+      .map(({ p, rotulo }) => ({ chave: rotulo + p.profile_id + p.inicio, nome: nome.get(p.profile_id) as string, rotulo, periodo: textoPeriodo(p), ferias: rotulo === "Férias" }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const anos = Array.from(new Set(feriados.map((f) => f.data.slice(0, 4)))).sort();
 
@@ -349,6 +372,7 @@ export function EscalaPainel({
               .map((f) => {
                 const escalados = escala.filter((e) => e.data === f.data);
                 const proximo = f.data >= hoje;
+                const fora = ausentes(f.data);
                 return (
                   <li key={f.data + f.nome} className={cn("rounded-xl border bg-card p-4", f.data === hoje && "border-primary")}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -370,21 +394,42 @@ export function EscalaPainel({
                       ) : null}
                     </div>
 
+                    {fora.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">Já ausentes:</span>
+                        {fora.map((a) => (
+                          <span
+                            key={a.chave}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm",
+                              a.ferias ? "border-emerald-500/40 bg-emerald-500/10" : "border-violet-500/40 bg-violet-500/10"
+                            )}
+                          >
+                            <Palmtree className="size-3.5" aria-hidden />
+                            {a.nome}
+                            <span className="text-[11px] text-muted-foreground">
+                              {a.rotulo} · {a.periodo}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium text-muted-foreground">Escala:</span>
                       {escalados.length === 0 ? <span className="text-xs text-muted-foreground">ninguém escalado (todos de folga)</span> : null}
                       {escalados.map((e) => {
-                        const conflito = deFerias(e.profile_id, f.data);
+                        const conflito = ausencia(e.profile_id, f.data);
                         return (
                           <span
                             key={e.id}
                             className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm", conflito ? "border-amber-400 bg-amber-50" : "bg-muted/50")}
-                            title={conflito ? "Esta pessoa está de férias nesta data" : undefined}
+                            title={conflito ? `Esta pessoa está ${conflito} nesta data` : undefined}
                           >
                             {conflito ? <AlertTriangle className="size-3.5 text-amber-600" /> : null}
                             {nome.get(e.profile_id) ?? "—"}
                             <EtiquetaModalidade modalidade={modalidadeOuPadrao(e.modalidade)} />
-                            {conflito ? <span className="text-[11px] text-amber-700">(de férias)</span> : null}
+                            {conflito ? <span className="text-[11px] text-amber-700">({conflito})</span> : null}
                           </span>
                         );
                       })}
@@ -397,7 +442,7 @@ export function EscalaPainel({
                               .join(",")}
                             pessoas={pessoas}
                             atuais={escalados.map((e) => ({ id: e.profile_id, modalidade: modalidadeOuPadrao(e.modalidade) }))}
-                            deFerias={(id) => deFerias(id, f.data)}
+                            ausencia={(id) => ausencia(id, f.data)}
                             pendente={pendente}
                             onSalvar={(itens) => salvarEscala(f, itens)}
                             rotulo={`Escalar pessoas em ${f.nome}`}
