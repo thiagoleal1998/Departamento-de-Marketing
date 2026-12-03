@@ -199,6 +199,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.87.0** | Barra superior: toda a equipe vê **quem está ausente hoje** por férias e/ou folga, com período e retorno |
 | **1.86.0** | Tarefas: **mais de um colaborador** por card (migration 0099) |
 | **1.85.0** | Escala de feriados: **jornada de trabalho** de cada escalado (ex.: 9h às 19h), individual ou a mesma para todos (migration 0098) |
 | **1.84.0** | Dashboard da liderança: **escala dos próximos feriados** junto das folgas e férias, com “Não definida” quando falta escalar |

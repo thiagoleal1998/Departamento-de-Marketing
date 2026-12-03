@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AtualizarPagina } from "@/components/layout/atualizar-pagina";
 import { Suspense } from "react";
 import { PresencaOnline } from "@/features/atividade/presenca-online";
+import { AusentesHoje } from "@/features/folgas/ausentes-hoje";
 import { ehLideranca } from "@/lib/permissions";
 import { obterNotificacoes } from "@/features/notificacoes/data";
 import { PAPEL_LABEL } from "@/types";
@@ -33,15 +34,16 @@ export async function Topbar({
       <div className="lg:hidden">
         <NomeMarca />
       </div>
-      {ehLideranca(usuario.role) ? (
-        <div className="hidden sm:block">
+      <div className="hidden items-center gap-2 sm:flex lg:mr-auto">
+        {ehLideranca(usuario.role) ? (
           <Suspense fallback={<div className="h-9 w-40 animate-pulse rounded-full bg-muted/60" />}>
             <PresencaOnline euId={usuario.id} compacto />
           </Suspense>
-        </div>
-      ) : (
-        <div className="hidden lg:block" />
-      )}
+        ) : null}
+        <Suspense fallback={null}>
+          <AusentesHoje />
+        </Suspense>
+      </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
         <AtivarPush />
