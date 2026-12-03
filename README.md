@@ -199,6 +199,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.88.1** | Alertas dos destinos: a **Defesa Civil** passa a ser consultada por uma rota própria (o arquivo é grande e estourava o tempo da tela) |
 | **1.88.0** | Alertas dos destinos: inclui os **alertas oficiais do INMET e da Defesa Civil** (nacional, estaduais e municipais), conferidos pelo município de cada destino |
 | **1.87.0** | Barra superior: toda a equipe vê **quem está ausente hoje** por férias e/ou folga, com período e retorno |
 | **1.86.0** | Tarefas: **mais de um colaborador** por card (migration 0099) |

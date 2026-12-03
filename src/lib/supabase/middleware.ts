@@ -15,6 +15,8 @@ const PUBLICAS_PREFIXO = [
   "/acompanhar",
   "/api/cron",
   "/api/comercial/sync",
+  // Só devolve o resumo de um feed público do governo (nada do painel).
+  "/api/alertas/defesa-civil",
 ];
 
 function rotaPublica(pathname: string): boolean {

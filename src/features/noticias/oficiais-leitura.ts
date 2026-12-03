@@ -23,6 +23,15 @@ export interface AlertaOficial {
   parcial?: boolean;
 }
 
+export interface DestinoOficial {
+  termo: string;
+  nome: string;
+  tipo: "nacional" | "internacional";
+  /** Município conferido; nulo quando não foi possível identificar (ou é no exterior). */
+  municipio: Municipio | null;
+  inmet: AlertaOficial[];
+}
+
 /** [nome do município sem acento, UF, código IBGE, nome como se escreve] */
 export type Municipio = [string, string, string, string];
 
@@ -185,4 +194,23 @@ export function alcance(a: AlertaOficial, m: Municipio): "sim" | "estado" | null
     else if (chaveNome(nome) === m[0]) return "sim";
   }
   return doEstado ? "estado" : null;
+}
+
+/** Alertas em vigor de um município, sem repetição do mesmo órgão e evento (fica o mais grave ou que vale até mais tarde). */
+export function alertasDoMunicipio(todos: AlertaOficial[], m: Municipio, agora = Date.now()): AlertaOficial[] {
+  const unicos = new Map<string, AlertaOficial>();
+  for (const a of todos) {
+    const como = Date.parse(a.fim) > agora ? alcance(a, m) : null;
+    if (!como) continue;
+    const parcial = como === "estado";
+    const chave = `${a.orgao}|${a.evento}|${parcial}`;
+    const atual = unicos.get(chave);
+    if (!atual || a.nivel > atual.nivel || (a.nivel === atual.nivel && a.fim > atual.fim)) unicos.set(chave, { ...a, areas: undefined, municipios: [], parcial });
+  }
+  return ordenarAlertas(Array.from(unicos.values()));
+}
+
+/** Os que citam o município primeiro; depois os mais graves. */
+export function ordenarAlertas(alertas: AlertaOficial[]): AlertaOficial[] {
+  return [...alertas].sort((a, b) => Number(!!a.parcial) - Number(!!b.parcial) || b.nivel - a.nivel || a.inicio.localeCompare(b.inicio));
 }

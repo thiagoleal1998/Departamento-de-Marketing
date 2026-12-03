@@ -9,7 +9,8 @@ import { destinosDoDia } from "./lugares";
 import { alertasDosDestinos, type AlertaDestino, type Noticia } from "./buscar";
 import { CarrosselAlertas } from "./carrossel-alertas";
 import { BlocoOficiais } from "./bloco-oficiais";
-import { consultarFontesOficiais, oficiaisDosDestinos, type FontesOficiais, type OficiaisDoDestino } from "./oficiais";
+import { consultarFontesOficiais, oficiaisDosDestinos } from "./oficiais";
+import type { DestinoOficial } from "./oficiais-leitura";
 
 function haQuanto(iso: string): string {
   const min = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -18,6 +19,16 @@ function haQuanto(iso: string): string {
   if (h < 24) return `há ${h} h`;
   return `há ${Math.round(h / 24)} d`;
 }
+
+/** O que o servidor conseguiu consultar. */
+interface SituacaoFontes {
+  inmet: boolean;
+  municipios: boolean;
+}
+
+/** Os destinos de uma lista de resultados, com município e avisos do INMET. */
+const comOficial = (resultados: AlertaDestino[], oficiais: Map<string, DestinoOficial>) =>
+  resultados.map((r) => oficiais.get(r.destino.termo.toLowerCase())).filter((x): x is DestinoOficial => !!x);
 
 function Manchete({ n }: { n: Noticia }) {
   return (
@@ -47,12 +58,12 @@ const Rodape = () => (
 );
 
 /** Slide "hoje": cada destino com alerta e suas manchetes; os demais numa linha só. */
-function SlideHoje({ resultados, oficiais, fontes }: { resultados: AlertaDestino[]; oficiais: Map<string, OficiaisDoDestino>; fontes: FontesOficiais }) {
+function SlideHoje({ resultados, oficiais, fontes }: { resultados: AlertaDestino[]; oficiais: Map<string, DestinoOficial>; fontes: SituacaoFontes }) {
   const comAlerta = resultados.filter((r) => r.noticias.length > 0);
   const semAlerta = resultados.filter((r) => r.noticias.length === 0);
   return (
     <>
-      <BlocoOficiais destinos={resultados.map((r) => r.destino)} oficiais={oficiais} fontes={fontes} />
+      <BlocoOficiais destinos={comOficial(resultados, oficiais)} inmetOk={fontes.inmet} municipiosOk={fontes.municipios} />
       <p className="text-sm text-muted-foreground">
         {comAlerta.length > 0
           ? "Notícias das últimas 72 horas sobre clima, natureza e segurança nos destinos das ofertas de hoje."
@@ -100,8 +111,8 @@ function SlideSemana({
   porTermo: Map<string, AlertaDestino>;
   hoje: string;
   pendente: boolean;
-  oficiais: Map<string, OficiaisDoDestino>;
-  fontes: FontesOficiais;
+  oficiais: Map<string, DestinoOficial>;
+  fontes: SituacaoFontes;
 }) {
   const comOfertas = dias.filter((d) => d.destinos.length > 0);
   return (
@@ -112,7 +123,7 @@ function SlideSemana({
           A IA que identifica os lugares estava ocupada e algumas ofertas ainda não foram lidas. Atualize a página em instantes para completar.
         </p>
       ) : null}
-      <BlocoOficiais destinos={Array.from(porTermo.values()).map((r) => r.destino)} oficiais={oficiais} fontes={fontes} />
+      <BlocoOficiais destinos={comOficial(Array.from(porTermo.values()), oficiais)} inmetOk={fontes.inmet} municipiosOk={fontes.municipios} />
       {comOfertas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum destino identificado nas ofertas dos próximos dias.</p> : null}
       {comOfertas.map((d) => {
         const lista = d.destinos.map((x) => porTermo.get(x.termo.toLowerCase())).filter((x): x is AlertaDestino => !!x);
@@ -219,20 +230,19 @@ export async function AlertasDestinos() {
   }
   const porTermo = new Map(resultados.map((r) => [r.destino.termo.toLowerCase(), r]));
 
-  const fontes = await consultaOficial;
-  const oficiais = new Map(oficiaisDosDestinos(resultados.map((r) => r.destino), fontes).map((o) => [o.destino.termo.toLowerCase(), o]));
-  /** Destino com notícia de risco ou com alerta oficial. */
-  const emAlerta = (r: AlertaDestino) => r.noticias.length > 0 || (oficiais.get(r.destino.termo.toLowerCase())?.alertas.some((a) => !a.parcial) ?? false);
+  const consultado = await consultaOficial;
+  const fontes: SituacaoFontes = { inmet: !!consultado.inmet, municipios: !!consultado.municipios };
+  const oficiais = new Map(oficiaisDosDestinos(resultados.map((r) => r.destino), consultado).map((o) => [o.termo.toLowerCase(), o]));
+  /** Para o selo vermelho: o navegador soma os alertas da Defesa Civil quando chegarem. */
+  const contar = (lista: AlertaDestino[]) => lista.map((r) => ({ noticia: r.noticias.length > 0, oficial: oficiais.get(r.destino.termo.toLowerCase()) ?? null }));
 
   const hojeDia = dias.find((d) => d.data === hoje);
   const resultadosHoje = (hojeDia?.destinos ?? []).map((x) => porTermo.get(x.termo.toLowerCase())).filter((x): x is AlertaDestino => !!x);
-  const alertasHoje = resultadosHoje.filter(emAlerta).length;
-  const alertasSemana = resultados.filter(emAlerta).length;
 
   return (
     <CarrosselAlertas
-      alertasHoje={alertasHoje}
-      alertasSemana={alertasSemana}
+      itensHoje={contar(resultadosHoje)}
+      itensSemana={contar(resultados)}
       hoje={<SlideHoje resultados={resultadosHoje} oficiais={oficiais} fontes={fontes} />}
       semana={<SlideSemana dias={dias} porTermo={porTermo} hoje={hoje} pendente={pendente} oficiais={oficiais} fontes={fontes} />}
     />

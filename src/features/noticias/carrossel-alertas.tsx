@@ -3,22 +3,39 @@
 import { useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { alertasDoDestino, ProvedorDefesaCivil, useDefesaCivil } from "./defesa-civil-contexto";
+import type { DestinoOficial } from "./oficiais-leitura";
+
+interface ItemContagem {
+  noticia: boolean;
+  oficial: DestinoOficial | null;
+}
+
+interface Propriedades {
+  hoje: React.ReactNode;
+  semana: React.ReactNode;
+  itensHoje: ItemContagem[];
+  itensSemana: ItemContagem[];
+}
 
 /**
  * Quadro de alertas com dois "slides": hoje e a semana inteira.
- * O conteúdo de cada slide vem pronto do servidor; aqui só se alterna entre eles.
+ * O conteúdo de cada slide vem pronto do servidor; a Defesa Civil é buscada aqui, depois que a tela abre.
  */
-export function CarrosselAlertas({
-  hoje,
-  semana,
-  alertasHoje,
-  alertasSemana,
-}: {
-  hoje: React.ReactNode;
-  semana: React.ReactNode;
-  alertasHoje: number;
-  alertasSemana: number;
-}) {
+export function CarrosselAlertas(props: Propriedades) {
+  return (
+    <ProvedorDefesaCivil>
+      <Quadro {...props} />
+    </ProvedorDefesaCivil>
+  );
+}
+
+function Quadro({ hoje, semana, itensHoje, itensSemana }: Propriedades) {
+  const { alertas } = useDefesaCivil();
+  /** Destinos com notícia de risco ou alerta oficial do próprio município. */
+  const contar = (itens: ItemContagem[]) => itens.filter((i) => i.noticia || (i.oficial ? alertasDoDestino(i.oficial, alertas).some((a) => !a.parcial) : false)).length;
+  const alertasHoje = contar(itensHoje);
+  const alertasSemana = contar(itensSemana);
   const [slide, setSlide] = useState<0 | 1>(0);
   const slides = [
     { titulo: "Alertas dos destinos de hoje", curto: "Hoje", qtd: alertasHoje, conteudo: hoje },

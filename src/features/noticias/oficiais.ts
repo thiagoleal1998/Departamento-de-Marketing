@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import type { DestinoMonitorado } from "./destinos";
-import { acharMunicipio, alcance, chaveMunicipio, lerIdap, lerInmet, type AlertaOficial, type Municipio } from "./oficiais-leitura";
+import { acharMunicipio, alertasDoMunicipio, chaveMunicipio, lerIdap, lerInmet, type AlertaOficial, type DestinoOficial, type Municipio } from "./oficiais-leitura";
 
 const INMET = "https://apiprevmet3.inmet.gov.br/avisos/ativos";
 const IDAP = "https://idapfile.mdr.gov.br/idap/api/rss/cap";
@@ -28,9 +28,16 @@ const inmet = unstable_cache(
   { revalidate: 900 }
 );
 
-// O feed da Defesa Civil tem cerca de 30 MB (polígonos), por isso o limite maior.
-const defesaCivil = unstable_cache(
-  async (): Promise<Consulta> => ({ alertas: lerIdap(await (await baixar(IDAP, 30_000)).text()), quando: new Date().toISOString() }),
+// O feed da Defesa Civil tem cerca de 30 MB (polígonos) e o servidor deles não manda em partes nem comprimido:
+// no servidor da Vercel passa de 30 s. Por isso é lido por uma rota própria (/api/alertas/defesa-civil), nunca pela tela.
+export const consultarDefesaCivil = unstable_cache(
+  async (): Promise<Consulta> => {
+    const inicio = Date.now();
+    const xml = await (await baixar(IDAP, 240_000)).text();
+    const alertas = lerIdap(xml);
+    console.log(`[alertas oficiais] Defesa Civil: ${Math.round(xml.length / 1e6)} MB em ${Math.round((Date.now() - inicio) / 1000)} s, ${alertas.length} alertas`);
+    return { alertas, quando: new Date().toISOString() };
+  },
   ["alertas-idap-v1"],
   { revalidate: 900 }
 );
@@ -49,11 +56,10 @@ const municipios = unstable_cache(
 
 export interface FontesOficiais {
   inmet: Consulta | null;
-  defesaCivil: Consulta | null;
   municipios: Municipio[] | null;
 }
 
-/** Consulta as três fontes ao mesmo tempo; a que falhar volta nula (a tela avisa, em vez de dizer "sem alertas"). */
+/** INMET e lista de municípios; o que falhar volta nulo (a tela avisa, em vez de dizer "sem alertas"). */
 export async function consultarFontesOficiais(): Promise<FontesOficiais> {
   const tentar = async <T>(nome: string, f: () => Promise<T>): Promise<T | null> => {
     try {
@@ -63,37 +69,14 @@ export async function consultarFontesOficiais(): Promise<FontesOficiais> {
       return null;
     }
   };
-  const [i, d, m] = await Promise.all([tentar("INMET", inmet), tentar("Defesa Civil", defesaCivil), tentar("IBGE", municipios)]);
-  return { inmet: i, defesaCivil: d, municipios: m };
+  const [i, m] = await Promise.all([tentar("INMET", inmet), tentar("IBGE", municipios)]);
+  return { inmet: i, municipios: m };
 }
 
-export interface OficiaisDoDestino {
-  destino: DestinoMonitorado;
-  /** Município conferido, como "Maceió/AL". Nulo quando não foi possível identificar. */
-  local: string | null;
-  alertas: AlertaOficial[];
-}
-
-/** Alertas em vigor (ou já anunciados) para o município de cada destino no Brasil. */
-export function oficiaisDosDestinos(destinos: DestinoMonitorado[], fontes: FontesOficiais): OficiaisDoDestino[] {
-  const agora = Date.now();
-  const todos = [...(fontes.defesaCivil?.alertas ?? []), ...(fontes.inmet?.alertas ?? [])].filter((a) => Date.parse(a.fim) > agora);
-  return destinos
-    .filter((d) => d.tipo === "nacional")
-    .map((destino) => {
-      const m = fontes.municipios ? acharMunicipio([destino.municipio, destino.termo], destino.regiao ?? "", fontes.municipios) : null;
-      if (!m) return { destino, local: null, alertas: [] };
-      // Mensagens repetidas do mesmo órgão sobre o mesmo evento: fica a que vale até mais tarde.
-      const unicos = new Map<string, AlertaOficial>();
-      for (const a of todos) {
-        const como = alcance(a, m);
-        if (!como) continue;
-        const parcial = como === "estado";
-        const chave = `${a.orgao}|${a.evento}|${parcial}`;
-        const atual = unicos.get(chave);
-        if (!atual || a.nivel > atual.nivel || (a.nivel === atual.nivel && a.fim > atual.fim)) unicos.set(chave, { ...a, areas: undefined, municipios: [], parcial });
-      }
-      const alertas = Array.from(unicos.values()).sort((a, b) => Number(a.parcial) - Number(b.parcial) || b.nivel - a.nivel || a.inicio.localeCompare(b.inicio));
-      return { destino, local: `${m[3]}/${m[1]}`, alertas };
-    });
+/** Cada destino com o seu município e os avisos do INMET (os da Defesa Civil o navegador junta depois). */
+export function oficiaisDosDestinos(destinos: DestinoMonitorado[], fontes: FontesOficiais): DestinoOficial[] {
+  return destinos.map((d) => {
+    const m = d.tipo === "nacional" && fontes.municipios ? acharMunicipio([d.municipio, d.termo], d.regiao ?? "", fontes.municipios) : null;
+    return { termo: d.termo, nome: d.nome, tipo: d.tipo, municipio: m, inmet: m ? alertasDoMunicipio(fontes.inmet?.alertas ?? [], m) : [] };
+  });
 }
