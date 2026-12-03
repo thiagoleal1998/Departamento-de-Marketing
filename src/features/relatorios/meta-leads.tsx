@@ -78,7 +78,7 @@ export async function MetaEHistorico() {
           }
         : null;
     const informado = informados.get(mes);
-    const doFunil = confere === "confere" ? funil.get(mes) : undefined;
+    const doFunil = funil.get(mes);
     return { mes, novos: informado ?? doFunil ?? null, peloFunil: informado === undefined && doFunil !== undefined, saidas, completo: !!a?.completo };
   });
 
@@ -210,17 +210,16 @@ export async function MetaEHistorico() {
           <p className="mt-2 text-xs text-muted-foreground">
             Descadastros, spam e rejeitados são dos e-mails de campanha e de automação. “Parcial”: o mês ainda não foi buscado inteiro (ou não terminou).
           </p>
-          {funil.size > 0 && confere !== "confere" ? (
-            <div className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              {confere === "diverge"
-                ? "O funil do RD não bate com os números informados, por isso não foi usado como novos leads. Funil do RD por mês: "
-                : "Sem meses em comum para conferir o funil do RD, por isso ele não foi usado. Funil do RD por mês: "}
-              {Array.from(funil.entries())
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([m, v]) => `${rotulo(m)}: ${n(v)}`)
+          {confere === "diverge" ? (
+            <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              O funil do RD conta diferente dos números informados:{" "}
+              {Array.from(informados.keys())
+                .filter((m) => funil.has(m) && m.startsWith(String(ano)))
+                .sort()
+                .map((m) => `${rotulo(m)}: funil ${n(funil.get(m)!)} × informado ${n(informados.get(m)!)}`)
                 .join(" · ")}
-              .
-            </div>
+              . Nesses meses vale o informado; nos demais, o funil.
+            </p>
           ) : null}
         </div>
       </section>

@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { GraficoColunas, Indicador } from "./graficos";
 import { EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
 import { BuscarAnoRD } from "./rd-ano-botoes";
-import { funilConfere } from "./projecao";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const rotuloMes = (aaaaMm: string) => `${MESES[Number(aaaaMm.slice(5, 7)) - 1]}/${aaaaMm.slice(0, 4)}`;
@@ -41,17 +40,16 @@ export async function BaseDeLeads() {
   const ultimos = meses.slice(-3);
   const media = ultimos.length ? Math.round(ultimos.reduce((t, m) => t + m.novos, 0) / ultimos.length) : 0;
 
-  // O ano inteiro, mês a mês: o número informado; sem ele, o funil do RD (só quando confere com os informados).
+  // O ano inteiro, mês a mês: o número informado pela liderança; sem ele, o do funil do RD (marcado).
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
   const api = ((apiR.data as { mes: string; funil_contatos: number | null; completo: boolean }[] | null) ?? []).map((x) => ({ ...x, mes: x.mes.slice(0, 7) }));
   const informados = new Map(meses.map((m) => [m.mes.slice(0, 7), m.novos]));
   const funil = new Map(api.filter((x) => x.funil_contatos !== null).map((x) => [x.mes, x.funil_contatos!]));
-  const confere = funilConfere(informados, funil) === "confere";
   const doAno = Array.from({ length: 12 }, (_, i) => {
     const mes = `${ano}-${String(i + 1).padStart(2, "0")}`;
     const informado = informados.get(mes);
-    const peloFunil = informado === undefined && confere && funil.has(mes);
+    const peloFunil = informado === undefined && funil.has(mes);
     return { mes, novos: informado ?? (peloFunil ? funil.get(mes)! : null), peloFunil, emAndamento: mes === mesAtual, futuro: mes > mesAtual };
   });
   const fechados = doAno.filter((m) => m.novos !== null && !m.emAndamento);
@@ -64,7 +62,8 @@ export async function BaseDeLeads() {
   const variacao = (i: number) => {
     const atual = doAno[i];
     const antes = doAno[i - 1];
-    if (!antes?.novos || atual.novos === null || atual.emAndamento) return null;
+    // Não compara número informado com número do funil: são medidas diferentes.
+    if (!antes?.novos || atual.novos === null || atual.emAndamento || antes.peloFunil !== atual.peloFunil) return null;
     return ((atual.novos - antes.novos) / antes.novos) * 100;
   };
 
@@ -132,9 +131,7 @@ export async function BaseDeLeads() {
       {faltam > 0 ? (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {faltam === 1 ? "Falta 1 mês" : `Faltam ${faltam} meses`} de {ano}.{" "}
-          {funil.size === 0
-            ? `Clique em “Buscar ${ano} no RD Station” ou lance os números em “Atualizar números da base”.`
-            : `O funil do RD não confere com os números informados e não foi usado (veja os valores dele em “${ano} mês a mês”). Lance os números em “Atualizar números da base”.`}
+          Clique em “Buscar {ano} no RD Station” ou lance os números em “Atualizar números da base”.
         </p>
       ) : null}
 
@@ -168,6 +165,9 @@ export async function BaseDeLeads() {
               })}
             </tbody>
           </table>
+          {doAno.some((m) => m.peloFunil) ? (
+            <p className="text-xs text-muted-foreground">“funil”: número do funil do RD, que não é contado do mesmo jeito que os informados. Compare esses meses com cautela.</p>
+          ) : null}
           {fechados.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               Soma: {n(soma)} em {fechados.length} {fechados.length === 1 ? "mês fechado" : "meses fechados"} · média de {n(Math.round(soma / fechados.length))} por mês.
