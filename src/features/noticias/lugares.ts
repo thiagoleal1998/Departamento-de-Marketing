@@ -10,6 +10,7 @@ import { nomeCorreto } from "@/features/comercial/ajustes";
 export interface Lugar {
   lugar: string;
   regiao: string;
+  municipio?: string;
 }
 
 const PROMPT = (itens: string[]) =>
@@ -17,13 +18,14 @@ const PROMPT = (itens: string[]) =>
   `(cidades, ilhas ou regiões — nunca nomes de hotel, resort, fornecedor, companhia ou o nome comercial do roteiro). ` +
   `Se for um hotel ou resort, informe a cidade e o estado/país onde ele fica. Circuitos: uma entrada por cidade principal. ` +
   `No máximo 4 lugares por oferta, do mais importante ao menos.\n` +
-  `Responda somente JSON, neste formato: [{"n":1,"lugares":[{"lugar":"...","regiao":"estado ou país"}]}]\n\n` +
+  `Para lugares no Brasil, informe em "municipio" o nome oficial do município onde o lugar fica (ex.: Porto de Galinhas → Ipojuca) e em "regiao" o estado. Se for uma região com vários municípios ou fora do Brasil, deixe "municipio" vazio.\n` +
+  `Responda somente JSON, neste formato: [{"n":1,"lugares":[{"lugar":"...","regiao":"estado ou país","municipio":"..."}]}]\n\n` +
   itens.map((t, i) => `OFERTA ${i + 1}:\n${t}`).join("\n\n");
 
 /** Modelos em ordem: o "lite" é o mais leve e barato (tem cota própria); se falhar, tenta os outros. */
 const MODELOS = ["gemini-flash-lite-latest", MODELO_IA, "gemini-flash-latest"];
 
-type RespostaIA = { n?: number; lugares?: { lugar?: string; regiao?: string }[] }[];
+type RespostaIA = { n?: number; lugares?: { lugar?: string; regiao?: string; municipio?: string }[] }[];
 
 /** Pergunta à IA (com novas tentativas: o plano gratuito às vezes responde "alta demanda"). */
 async function perguntarIA(itens: string[], prazoFinal: number): Promise<Lugar[][]> {
@@ -47,7 +49,7 @@ async function perguntarIA(itens: string[], prazoFinal: number): Promise<Lugar[]
           saida[i] = (item.lugares ?? [])
             .filter((l) => l.lugar && l.lugar.trim().length >= 3)
             .slice(0, 4)
-            .map((l) => ({ lugar: l.lugar!.trim(), regiao: (l.regiao ?? "").trim() }));
+            .map((l) => ({ lugar: l.lugar!.trim(), regiao: (l.regiao ?? "").trim(), municipio: (l.municipio ?? "").trim() }));
         }
         return saida;
       } catch (e) {
@@ -63,7 +65,7 @@ async function perguntarIA(itens: string[], prazoFinal: number): Promise<Lugar[]
 async function lugaresDosTextos(itens: string[], prazoFinal: number): Promise<Lugar[][] | null> {
   const chave = createHash("sha1").update(itens.join("\u0001")).digest("hex").slice(0, 24);
   try {
-    return await unstable_cache(() => perguntarIA(itens, prazoFinal), ["lugares-do-dia", chave], { revalidate: 7 * 24 * 3600 })();
+    return await unstable_cache(() => perguntarIA(itens, prazoFinal), ["lugares-do-dia-v2", chave], { revalidate: 7 * 24 * 3600 })();
   } catch {
     return null;
   }
@@ -114,7 +116,7 @@ export async function destinosDoDia(ofertas: Oferta[], lps: LpLocal[], prazoFina
       for (const l of lugares[i] ?? []) {
         const k = l.lugar.toLowerCase();
         if (!mapa.has(k)) {
-          mapa.set(k, { nome: l.regiao ? `${l.lugar} (${l.regiao})` : l.lugar, termo: l.lugar, busca: `${l.lugar} ${l.regiao}`.trim(), tipo: u.tipo });
+          mapa.set(k, { nome: l.regiao ? `${l.lugar} (${l.regiao})` : l.lugar, termo: l.lugar, busca: `${l.lugar} ${l.regiao}`.trim(), tipo: u.tipo, regiao: l.regiao, municipio: l.municipio || undefined });
         }
       }
     });

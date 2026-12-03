@@ -10,6 +10,10 @@ export interface DestinoMonitorado {
   /** Termo usado na busca. */
   busca: string;
   tipo: "nacional" | "internacional";
+  /** Estado (nacional) ou país, para achar o município nos alertas oficiais. */
+  regiao?: string;
+  /** Município onde o lugar fica, quando a IA informa (ex.: Porto de Galinhas → Ipojuca). */
+  municipio?: string;
 }
 
 export interface LpLocal {
@@ -57,7 +61,7 @@ export function destinosDasOfertas(ofertas: Oferta[], lps: LpLocal[], opcoes: { 
         const p = compacto(prod);
         const lp = lps.find((l) => compacto(l.nome) === p) ?? lps.find((l) => compacto(l.nome).includes(p) || p.includes(compacto(l.nome)));
         if (lp?.cidade) {
-          adicionar({ nome: `${lp.cidade}${lp.estado ? ` (${lp.estado})` : ""}`, termo: lp.cidade, busca: `${lp.cidade} ${lp.estado ?? ""}`.trim(), tipo: "nacional" });
+          adicionar({ nome: `${lp.cidade}${lp.estado ? ` (${lp.estado})` : ""}`, termo: lp.cidade, busca: `${lp.cidade} ${lp.estado ?? ""}`.trim(), tipo: "nacional", regiao: lp.estado ?? "", municipio: lp.cidade });
         } else if (!opcoes.soSeguro) {
           const curto = prod.split(" ").slice(0, 2).join(" ");
           adicionar({ nome: prod, termo: curto, busca: curto, tipo: "nacional" });

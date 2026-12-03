@@ -8,6 +8,8 @@ import type { DestinoMonitorado, LpLocal } from "./destinos";
 import { destinosDoDia } from "./lugares";
 import { alertasDosDestinos, type AlertaDestino, type Noticia } from "./buscar";
 import { CarrosselAlertas } from "./carrossel-alertas";
+import { BlocoOficiais } from "./bloco-oficiais";
+import { consultarFontesOficiais, oficiaisDosDestinos, type FontesOficiais, type OficiaisDoDestino } from "./oficiais";
 
 function haQuanto(iso: string): string {
   const min = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -40,16 +42,17 @@ function Manchete({ n }: { n: Noticia }) {
 
 const Rodape = () => (
   <p className="text-[11px] text-muted-foreground">
-    Manchetes do Google Notícias (G1, CNN Brasil, O Globo e UOL), filtradas por palavras de risco e por interesse a turistas. Use como aviso e confirme na matéria.
+    Manchetes do Google Notícias (G1, CNN Brasil, O Globo e UOL), filtradas por palavras de risco e por interesse a turistas. Alertas oficiais do INMET e da Defesa Civil (plataforma IDAP), pelo município do destino; avisos que a Defesa Civil local divulga só em canais próprios não aparecem. Use como aviso e confirme na fonte.
   </p>
 );
 
 /** Slide "hoje": cada destino com alerta e suas manchetes; os demais numa linha só. */
-function SlideHoje({ resultados }: { resultados: AlertaDestino[] }) {
+function SlideHoje({ resultados, oficiais, fontes }: { resultados: AlertaDestino[]; oficiais: Map<string, OficiaisDoDestino>; fontes: FontesOficiais }) {
   const comAlerta = resultados.filter((r) => r.noticias.length > 0);
   const semAlerta = resultados.filter((r) => r.noticias.length === 0);
   return (
     <>
+      <BlocoOficiais destinos={resultados.map((r) => r.destino)} oficiais={oficiais} fontes={fontes} />
       <p className="text-sm text-muted-foreground">
         {comAlerta.length > 0
           ? "Notícias das últimas 72 horas sobre clima, natureza e segurança nos destinos das ofertas de hoje."
@@ -73,7 +76,7 @@ function SlideHoje({ resultados }: { resultados: AlertaDestino[] }) {
           </ul>
         </div>
       ))}
-      {semAlerta.length > 0 ? <p className="text-xs text-muted-foreground">Sem alertas: {semAlerta.map((r) => r.destino.nome).join(" · ")}</p> : null}
+      {semAlerta.length > 0 ? <p className="text-xs text-muted-foreground">Sem notícias de risco: {semAlerta.map((r) => r.destino.nome).join(" · ")}</p> : null}
       <Rodape />
     </>
   );
@@ -85,7 +88,21 @@ interface DiaSemana {
 }
 
 /** Slide "semana": um bloco por dia (Segunda, Terça…) com os destinos das ofertas e o que apareceu de risco. */
-function SlideSemana({ dias, porTermo, hoje, pendente }: { dias: DiaSemana[]; porTermo: Map<string, AlertaDestino>; hoje: string; pendente: boolean }) {
+function SlideSemana({
+  dias,
+  porTermo,
+  hoje,
+  pendente,
+  oficiais,
+  fontes,
+}: {
+  dias: DiaSemana[];
+  porTermo: Map<string, AlertaDestino>;
+  hoje: string;
+  pendente: boolean;
+  oficiais: Map<string, OficiaisDoDestino>;
+  fontes: FontesOficiais;
+}) {
   const comOfertas = dias.filter((d) => d.destinos.length > 0);
   return (
     <>
@@ -95,6 +112,7 @@ function SlideSemana({ dias, porTermo, hoje, pendente }: { dias: DiaSemana[]; po
           A IA que identifica os lugares estava ocupada e algumas ofertas ainda não foram lidas. Atualize a página em instantes para completar.
         </p>
       ) : null}
+      <BlocoOficiais destinos={Array.from(porTermo.values()).map((r) => r.destino)} oficiais={oficiais} fontes={fontes} />
       {comOfertas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum destino identificado nas ofertas dos próximos dias.</p> : null}
       {comOfertas.map((d) => {
         const lista = d.destinos.map((x) => porTermo.get(x.termo.toLowerCase())).filter((x): x is AlertaDestino => !!x);
@@ -106,7 +124,7 @@ function SlideSemana({ dias, porTermo, hoje, pendente }: { dias: DiaSemana[]; po
               <span className="capitalize">{diaSemana(d.data)}</span>
               <span className="font-normal text-muted-foreground">{dataCurta(d.data)}</span>
               {d.data === hoje ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Hoje</span> : null}
-              {comAlerta.length > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">{comAlerta.length} alerta(s)</span> : null}
+              {comAlerta.length > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">{comAlerta.length} com notícia</span> : null}
             </h3>
             {comAlerta.map(({ destino, noticias }) => (
               <div key={destino.termo} className="space-y-1.5">
@@ -120,7 +138,7 @@ function SlideSemana({ dias, porTermo, hoje, pendente }: { dias: DiaSemana[]; po
             ))}
             {semAlerta.length > 0 ? (
               <p className="text-xs text-muted-foreground">
-                {comAlerta.length > 0 ? "Sem alertas: " : "Sem alertas — "}
+                {"Sem notícias de risco: "}
                 {semAlerta.map((x) => x.nome).join(" · ")}
               </p>
             ) : null}
@@ -150,6 +168,8 @@ function SemDestinos({ motivo }: { motivo: string }) {
 /** Notícias de risco sobre os destinos das ofertas: slide de hoje e slide da semana. */
 export async function AlertasDestinos() {
   const hoje = hojeSP();
+  // Começa já, em paralelo com a leitura das ofertas e das notícias.
+  const consultaOficial = consultarFontesOficiais();
   // O slide da semana olha para frente: de hoje até daqui a 6 dias (não mostra dias que já passaram).
   const inicio = hoje;
   const { itens, indisponivel } = await ofertasDoPeriodo(inicio, somarDias(inicio, 6));
@@ -199,17 +219,22 @@ export async function AlertasDestinos() {
   }
   const porTermo = new Map(resultados.map((r) => [r.destino.termo.toLowerCase(), r]));
 
+  const fontes = await consultaOficial;
+  const oficiais = new Map(oficiaisDosDestinos(resultados.map((r) => r.destino), fontes).map((o) => [o.destino.termo.toLowerCase(), o]));
+  /** Destino com notícia de risco ou com alerta oficial. */
+  const emAlerta = (r: AlertaDestino) => r.noticias.length > 0 || (oficiais.get(r.destino.termo.toLowerCase())?.alertas.some((a) => !a.parcial) ?? false);
+
   const hojeDia = dias.find((d) => d.data === hoje);
   const resultadosHoje = (hojeDia?.destinos ?? []).map((x) => porTermo.get(x.termo.toLowerCase())).filter((x): x is AlertaDestino => !!x);
-  const alertasHoje = resultadosHoje.filter((r) => r.noticias.length > 0).length;
-  const alertasSemana = resultados.filter((r) => r.noticias.length > 0).length;
+  const alertasHoje = resultadosHoje.filter(emAlerta).length;
+  const alertasSemana = resultados.filter(emAlerta).length;
 
   return (
     <CarrosselAlertas
       alertasHoje={alertasHoje}
       alertasSemana={alertasSemana}
-      hoje={<SlideHoje resultados={resultadosHoje} />}
-      semana={<SlideSemana dias={dias} porTermo={porTermo} hoje={hoje} pendente={pendente} />}
+      hoje={<SlideHoje resultados={resultadosHoje} oficiais={oficiais} fontes={fontes} />}
+      semana={<SlideSemana dias={dias} porTermo={porTermo} hoje={hoje} pendente={pendente} oficiais={oficiais} fontes={fontes} />}
     />
   );
 }
