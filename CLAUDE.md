@@ -152,6 +152,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - Escrita só da liderança (RLS `eh_lideranca()`); leitura para todo usuário logado (quem só lê vê a versão publicada). Fases futuras: biblioteca de procedimentos e anexos (2), permissões Administrador/Gestor/Editor/Leitor e aprovação de mudanças (3), exportação PNG/PDF, modelos e relatórios (4).
 
 ### Relatórios (`src/features/relatorios/`)
+- v1.91.0: a aba **RD Station** (`?aba=rd`) tem as seções **Base de Leads** (padrão: base, meta e ano) e **E-mails Enviados** (`&sub=emails`; filtros e retorno da conexão caem nela).
 - Abas: Divulgação, E-mails (RD Station), **Evolução do operacional** e Acessos e atividade. Em **toda aba** há o bloco "Como apuramos estes dados" (`como-apuramos.tsx`): **ao criar ou mudar um número de relatório, atualize o texto de fontes e fórmulas dessa aba**.
 - Evolução do operacional (`operacional.ts`, `relatorio-operacional.tsx`): tarefas do quadro + atas. Gráficos próprios em SVG (`graficos.tsx`, sem biblioteca; paleta de dados validada). Seções: leitura rápida, indicadores, evolução, **quem solicita** (filtro de mês, `quem-solicita.tsx`), pontos de correção (aprovação de quem, motivos de adiamento das atas e das tarefas, atrasadas por pessoa).
 - Limite conhecido: as tarefas guardam a data de criação, **não** a de conclusão; o tempo real de entrega por tarefa ainda não é medido.

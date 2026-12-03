@@ -81,7 +81,7 @@ export async function BaseDeLeads() {
     <section className="space-y-3">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Users className="size-4 text-primary" /> Base de leads
+          <Users className="size-4 text-primary" /> Tamanho da base e franquia
         </h2>
         {posicao ? <p className="text-xs text-muted-foreground">Base na posição de {dataBr(posicao.referencia)} · números informados pela liderança</p> : null}
       </header>

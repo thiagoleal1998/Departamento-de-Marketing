@@ -1,7 +1,7 @@
 import { Select } from "@/components/ui/select";
 import Link from "@/components/shared/link";
 import { redirect } from "next/navigation";
-import { Activity, BarChart3, Download, FileBarChart, Mail, Plug, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Download, FileBarChart, Mail, Plug, TrendingUp, Users } from "lucide-react";
 import { RelatorioOperacional } from "@/features/relatorios/relatorio-operacional";
 import { ComoApuramos } from "@/features/relatorios/como-apuramos";
 import { BaseDeLeads } from "@/features/relatorios/base-leads";
@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 // A busca de um mês no RD Station (ação desta tela) pode passar de alguns segundos.
 export const maxDuration = 60;
 
-type Sp = { usuario?: string; aba?: string; de?: string; ate?: string; tipo?: string; q?: string; periodo?: string; regime?: string; rd?: string; publico?: string };
+type Sp = { usuario?: string; aba?: string; de?: string; ate?: string; tipo?: string; q?: string; periodo?: string; regime?: string; rd?: string; publico?: string; sub?: string };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const rotuloMes = (m: string) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
@@ -41,9 +41,16 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const aba = sp.aba === "rd" ? "rd" : sp.aba === "atividade" ? "atividade" : sp.aba === "operacional" ? "operacional" : "divulgacao";
 
+  // Dentro de "RD Station": a base de leads (padrão) ou os e-mails. O filtro e o retorno da conexão são dos e-mails.
+  const subRD = sp.sub === "emails" || (!sp.sub && (sp.de || sp.publico || sp.rd)) ? "emails" : "base";
+  const subAbas = [
+    { chave: "base", href: "/relatorios?aba=rd", label: "Base de Leads", icone: Users },
+    { chave: "emails", href: "/relatorios?aba=rd&sub=emails", label: "E-mails Enviados", icone: Mail },
+  ] as const;
+
   const abas = [
     { chave: "divulgacao", href: "/relatorios", label: "Divulgação", icone: FileBarChart },
-    { chave: "rd", href: "/relatorios?aba=rd", label: "E-mails (RD Station)", icone: Mail },
+    { chave: "rd", href: "/relatorios?aba=rd", label: "RD Station", icone: Mail },
     { chave: "operacional", href: "/relatorios?aba=operacional", label: "Evolução do operacional", icone: TrendingUp },
     { chave: "atividade", href: "/relatorios?aba=atividade", label: "Acessos e atividade", icone: Activity },
   ] as const;
@@ -69,11 +76,44 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
           );
         })}
       </nav>
+      {aba === "rd" ? (
+        <nav aria-label="Seções do RD Station" className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1">
+          {subAbas.map((s) => {
+            const Icone = s.icone;
+            return (
+              <Link
+                key={s.chave}
+                href={s.href}
+                aria-current={s.chave === subRD ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                  s.chave === subRD ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                )}
+              >
+                <Icone className="size-4" />
+                {s.label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
       <ComoApuramos aba={aba} />
-      {aba === "rd" ? <BaseDeLeads /> : null}
-      {aba === "rd" ? <MetaEHistorico /> : null}
-      {aba === "rd" ? <h2 className="border-t pt-4 text-base font-semibold">E-mails enviados</h2> : null}
-      {aba === "divulgacao" ? await RelatorioDivulgacao(sp) : aba === "rd" ? await RelatorioEmails(sp) : aba === "operacional" ? <RelatorioOperacional /> : <RelatorioAtividade sp={sp} />}
+      {aba === "divulgacao" ? (
+        await RelatorioDivulgacao(sp)
+      ) : aba === "rd" ? (
+        subRD === "base" ? (
+          <>
+            <BaseDeLeads />
+            <MetaEHistorico />
+          </>
+        ) : (
+          await RelatorioEmails(sp)
+        )
+      ) : aba === "operacional" ? (
+        <RelatorioOperacional />
+      ) : (
+        <RelatorioAtividade sp={sp} />
+      )}
     </div>
   );
 }
@@ -83,7 +123,12 @@ const sel = "h-9 rounded-md border bg-background px-2 text-sm";
 function FormFiltro({ f, aba }: { f: ReturnType<typeof lerFiltro>; aba: "divulgacao" | "rd" }) {
   return (
     <>
-      {aba === "rd" ? <input type="hidden" name="aba" value="rd" /> : null}
+      {aba === "rd" ? (
+        <>
+          <input type="hidden" name="aba" value="rd" />
+          <input type="hidden" name="sub" value="emails" />
+        </>
+      ) : null}
       <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
         De <InputData  name="de" defaultValue={f.de} className="h-9 w-36" />
       </label>

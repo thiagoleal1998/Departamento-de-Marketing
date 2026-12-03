@@ -201,6 +201,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.91.0** | Relatórios: a aba passa a se chamar **RD Station**, dividida em **Base de Leads** e **E-mails Enviados** |
 | **1.90.2** | Relatórios: meses sem número informado usam os do **funil do RD**, identificados na tabela |
 | **1.90.1** | Relatórios: a tabela e o gráfico de novos leads mostram **os 12 meses do ano**, com o botão de busca no RD junto |
 | **1.90.0** | Relatórios (E-mails): **meta de 275 mil ativos** com projeção e acompanhamento mensal; histórico do ano com descadastros, spam e rejeitados buscados no RD (migration 0101) |

@@ -31,7 +31,7 @@ const TEXTOS: Record<Aba, Texto> = {
     ],
   },
   rd: {
-    titulo: "E-mails (RD Station)",
+    titulo: "RD Station",
     fontes: [
       "API do RD Station Marketing (relatório de e-mails). Os números são buscados pelo botão de atualizar desta aba e guardados no painel, um registro por e-mail enviado. O RD informa dados até ontem e limita cerca de 60 consultas por hora.",
       "Base de leads (novos cadastros por mês, total, ativos e franquia do plano): números informados pela liderança no botão “Atualizar números da base”, a partir do que o RD Station mostra. Não são lidos automaticamente.",
