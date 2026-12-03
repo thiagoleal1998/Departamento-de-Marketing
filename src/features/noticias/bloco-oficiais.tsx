@@ -43,6 +43,9 @@ export function BlocoOficiais({ destinos, inmetOk, municipiosOk }: { destinos: D
           </button>
         </p>
       ) : null}
+      {lista.length > 0 && situacao === "velho" && quando ? (
+        <p className={AVISO}>Os dados da Defesa Civil são de {formatarDataHora(quando)} e estão sendo atualizados. Podem faltar alertas novos.</p>
+      ) : null}
       {comAlerta.map(({ d, alertas }) => (
         <div key={d.termo} className="space-y-1">
           <p className="text-sm font-medium">

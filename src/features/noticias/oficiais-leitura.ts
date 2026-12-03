@@ -23,6 +23,9 @@ export interface AlertaOficial {
   parcial?: boolean;
 }
 
+/** Resumo mais velho que isto não serve para afirmar que não há alerta. */
+export const RESUMO_VELHO_MS = 60 * 60 * 1000;
+
 export interface DestinoOficial {
   termo: string;
   nome: string;
