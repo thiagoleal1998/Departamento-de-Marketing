@@ -98,3 +98,40 @@ export async function buscarEmailsRD(de: string, ate: string): Promise<EmailRD[]
   const j = (await res.json()) as { emails?: EmailRD[] };
   return j.emails ?? [];
 }
+
+/** Consulta de um relatório do RD, com as mesmas mensagens de erro para todos. */
+async function consultarRD<T>(caminho: string): Promise<T> {
+  const token = await tokenValido();
+  if (!token) throw new Error("O RD Station ainda não está conectado.");
+  const res = await fetch(`${RD_API}${caminho}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(30_000) });
+  if (res.status === 429) throw new Error("O RD Station limitou as consultas por agora (cerca de 60 por hora). Tente de novo mais tarde.");
+  if (res.status === 401 || res.status === 403) throw new Error("O RD Station negou o acesso a este relatório (confira o plano e as permissões do aplicativo).");
+  if (!res.ok) throw new Error(`O RD Station respondeu com erro (${res.status}).`);
+  return (await res.json()) as T;
+}
+
+/** Funil do RD por mês: `contacts_count` de cada mês (plano Advanced; dados desde junho de 2022). */
+export async function buscarFunilMensalRD(de: string, ate: string): Promise<{ mes: string; contatos: number }[]> {
+  const j = await consultarRD<{ funnel?: { reference_day?: string; contacts_count?: number | null }[] }>(
+    `/platform/analytics/funnel?start_date=${de}&end_date=${ate}&grouped_by=monthly`
+  );
+  if (!Array.isArray(j.funnel)) throw new Error("O RD Station devolveu o funil em um formato inesperado.");
+  return j.funnel
+    .filter((f) => /^\d{4}-\d{2}/.test(f.reference_day ?? "") && typeof f.contacts_count === "number")
+    .map((f) => ({ mes: f.reference_day!.slice(0, 7), contatos: f.contacts_count! }));
+}
+
+/** Somas dos e-mails de automação (fluxos) no período: descadastros, spam e rejeitados. */
+export async function buscarAutomacaoRD(de: string, ate: string): Promise<{ descadastros: number; spam: number; rejeitados: number }> {
+  type Linha = { email_unsubscribed_count?: number | null; email_spam_reported_count?: number | null; email_bounced_unique_count?: number | null };
+  const j = await consultarRD<{ workflow_email_statistics?: Linha[] }>(`/platform/analytics/workflow_emails?start_date=${de}&end_date=${ate}`);
+  if (!Array.isArray(j.workflow_email_statistics)) throw new Error("O RD Station devolveu os e-mails de automação em um formato inesperado.");
+  return j.workflow_email_statistics.reduce<{ descadastros: number; spam: number; rejeitados: number }>(
+    (t, l) => ({
+      descadastros: t.descadastros + (l.email_unsubscribed_count ?? 0),
+      spam: t.spam + (l.email_spam_reported_count ?? 0),
+      rejeitados: t.rejeitados + (l.email_bounced_unique_count ?? 0),
+    }),
+    { descadastros: 0, spam: 0, rejeitados: 0 }
+  );
+}

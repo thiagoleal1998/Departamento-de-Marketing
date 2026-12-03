@@ -95,6 +95,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 | 0088 | `profiles.whatsapp`, opcional, somente dígitos (10 a 15) |
 | 0089 | `escala_feriados.modalidade` (`presencial`/`home_office`, padrão presencial) |
 | 0091 | `folgas.retorno` (date): dia em que a pessoa volta |
+| 0101 | `rd_mensal_api`, `rd_meta` (histórico mensal do RD e meta de ativos) |
 | 0100 | `rd_leads_mensais`, `rd_base_posicoes` (base de leads, com os valores informados em 03/12/2026) |
 | 0099 | `tarefas.colaboradores` (uuid[]) e políticas de leitura/edição para todos os colaboradores |
 | 0098 | `escala_feriados.jornada_inicio` e `jornada_fim` (time, opcionais) |
@@ -156,6 +157,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - Limite conhecido: as tarefas guardam a data de criação, **não** a de conclusão; o tempo real de entrega por tarefa ainda não é medido.
 
 - **Base de leads** (v1.89.0, migration 0100, `base-leads*.ts(x)`): na aba E-mails (RD), mesmo sem o RD conectado. `rd_leads_mensais` (um por mês) e `rd_base_posicoes` (retrato por data, com plano e limite de ativos). Valores **manuais**, só liderança (RLS); não há leitura automática do RD para esses números. Sem a migration, mostra o aviso para rodá-la.
+- **Meta e histórico do ano** (v1.90.0, migration 0101, `meta-leads.tsx`, `projecao.ts`, `rd-ano-*`): a meta (275.000) é de **ativos**. `rd_meta` guarda a projeção de referência (não recalcular sozinha). “Buscar o ano” importa um mês por vez (e-mails em `rd_emails`; automações e funil em `rd_mensal_api`), respeitando o limite de ~60 consultas/hora. O funil do RD só vale como “novos leads” se conferir com os meses informados. As chaves do RD existem só em produção.
 
 ### Gestão (`src/app/(app)/gestao/`)
 - Abas (`gestao-abas.tsx`): Indicadores, Fluxos e processos, Perfis comportamentais, Férias, Escala de feriados.

@@ -128,6 +128,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0101 | `rd_mensal_api` (funil e automações por mês) e `rd_meta` (meta de ativos e projeção de referência) |
 | 0100 | `rd_leads_mensais` e `rd_base_posicoes` (base de leads do RD) com os números de set–nov/2026 |
 | 0099 | `tarefas.colaboradores` e acesso de todos os colaboradores ao card |
 | 0098 | `escala_feriados.jornada_inicio` e `jornada_fim` |
@@ -200,6 +201,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.90.0** | Relatórios (E-mails): **meta de 275 mil ativos** com projeção e acompanhamento mensal; histórico do ano com descadastros, spam e rejeitados buscados no RD (migration 0101) |
 | **1.89.0** | Relatórios (E-mails): bloco **Base de leads** com novos cadastros por mês, total, ativos e uso da franquia do plano (migration 0100) |
 | **1.88.1** | Alertas dos destinos: a **Defesa Civil** passa a ser consultada por uma rota própria (o arquivo é grande e estourava o tempo da tela) |
 | **1.88.0** | Alertas dos destinos: inclui os **alertas oficiais do INMET e da Defesa Civil** (nacional, estaduais e municipais), conferidos pelo município de cada destino |

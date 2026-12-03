@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { salvarLeadsDoMes, salvarPosicaoDaBase } from "./base-leads-actions";
+import { salvarMetaRD } from "./rd-ano-actions";
 
 export interface PosicaoAtual {
   total: number;
@@ -96,6 +97,50 @@ export function EditarBaseLeads({ meses, hoje, atual }: { meses: { valor: string
             </div>
           </Formulario>
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Meta e projeção de referência. "Refazer" recomeça a projeção na posição e no ritmo de agora. */
+export function EditarMeta({
+  alvo,
+  atual,
+  base,
+  ritmoDaBase,
+  ritmoAtual,
+}: {
+  alvo: number;
+  atual: { referencia: string; ativos: number };
+  base: { referencia: string; ativos: number } | null;
+  ritmoDaBase: number;
+  ritmoAtual: number;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [refazer, setRefazer] = useState(false);
+  const partida = refazer || !base ? atual : base;
+  return (
+    <div className="space-y-3">
+      <Button type="button" variant="outline" size="sm" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        <Pencil className="size-4" /> {aberto ? "Fechar meta" : "Ajustar meta e projeção"}
+      </Button>
+      {aberto ? (
+        <Formulario titulo="Meta de leads ativos" acao={salvarMetaRD}>
+          <input type="hidden" name="base_referencia" value={partida.referencia} />
+          <input type="hidden" name="base_ativos" value={partida.ativos} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo rotulo="Meta (leads ativos)">
+              <Input name="alvo" inputMode="numeric" defaultValue={alvo} required className="h-9" />
+            </Campo>
+            <Campo rotulo="Ritmo previsto por mês">
+              <Input key={refazer ? "novo" : "base"} name="ritmo" inputMode="numeric" defaultValue={refazer || !base ? ritmoAtual : ritmoDaBase} required className="h-9" />
+            </Campo>
+          </div>
+          <label className="flex items-start gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={refazer} onChange={(e) => setRefazer(e.target.checked)} className="mt-0.5" />
+            <span>Refazer a projeção de referência a partir da posição mais recente (o acompanhamento recomeça dali).</span>
+          </label>
+        </Formulario>
       ) : null}
     </div>
   );
