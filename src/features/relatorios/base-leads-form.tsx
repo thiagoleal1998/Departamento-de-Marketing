@@ -1,0 +1,102 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Loader2, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
+import { Select } from "@/components/ui/select";
+import { salvarLeadsDoMes, salvarPosicaoDaBase } from "./base-leads-actions";
+
+export interface PosicaoAtual {
+  total: number;
+  ativos: number;
+  plano: string;
+  limite_ativos: number;
+}
+
+/** Um formulário que grava e diz o resultado. */
+function Formulario({ titulo, acao, children }: { titulo: string; acao: (d: FormData) => Promise<{ ok?: boolean; erro?: string }>; children: React.ReactNode }) {
+  const [salvando, iniciar] = useTransition();
+  const [retorno, setRetorno] = useState<{ ok?: boolean; erro?: string } | null>(null);
+  return (
+    <form
+      className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        setRetorno(null);
+        iniciar(async () => setRetorno(await acao(dados).catch(() => ({ erro: "Não foi possível salvar. Tente novamente." }))));
+      }}
+    >
+      <h3 className="text-sm font-semibold">{titulo}</h3>
+      {children}
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={salvando}>
+          {salvando ? <Loader2 className="size-4 animate-spin" /> : null} Salvar
+        </Button>
+        {retorno?.erro ? <p className="text-xs text-destructive">{retorno.erro}</p> : null}
+        {retorno?.ok ? <p className="text-xs text-emerald-600">Salvo.</p> : null}
+      </div>
+    </form>
+  );
+}
+
+const Campo = ({ rotulo, children }: { rotulo: string; children: React.ReactNode }) => (
+  <label className="block space-y-1 text-xs text-muted-foreground">
+    <span>{rotulo}</span>
+    {children}
+  </label>
+);
+
+/** Atualização dos números da base: fica recolhida até a liderança pedir. */
+export function EditarBaseLeads({ meses, hoje, atual }: { meses: { valor: string; rotulo: string }[]; hoje: string; atual: PosicaoAtual | null }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <div className="space-y-3">
+      <Button type="button" variant="outline" size="sm" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        <Pencil className="size-4" /> {aberto ? "Fechar atualização" : "Atualizar números da base"}
+      </Button>
+      {aberto ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Formulario titulo="Novos leads de um mês" acao={salvarLeadsDoMes}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo rotulo="Mês">
+                <Select name="mes" defaultValue={meses[1]?.valor ?? meses[0].valor} aria-label="Mês" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+                  {meses.map((m) => (
+                    <option key={m.valor} value={m.valor}>
+                      {m.rotulo}
+                    </option>
+                  ))}
+                </Select>
+              </Campo>
+              <Campo rotulo="Novos leads">
+                <Input name="novos" inputMode="numeric" placeholder="Ex.: 9.911" required className="h-9" />
+              </Campo>
+            </div>
+            <p className="text-xs text-muted-foreground">Se o mês já tiver um número, ele é substituído.</p>
+          </Formulario>
+          <Formulario titulo="Tamanho da base e franquia" acao={salvarPosicaoDaBase}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo rotulo="Data dos números">
+                <InputData name="referencia" defaultValue={hoje} required className="h-9 w-full" />
+              </Campo>
+              <Campo rotulo="Plano">
+                <Input name="plano" defaultValue={atual?.plano ?? ""} required className="h-9" />
+              </Campo>
+              <Campo rotulo="Total de leads na base">
+                <Input name="total" inputMode="numeric" defaultValue={atual?.total ?? ""} required className="h-9" />
+              </Campo>
+              <Campo rotulo="Leads ativos">
+                <Input name="ativos" inputMode="numeric" defaultValue={atual?.ativos ?? ""} required className="h-9" />
+              </Campo>
+              <Campo rotulo="Limite de ativos do plano">
+                <Input name="limite" inputMode="numeric" defaultValue={atual?.limite_ativos ?? ""} required className="h-9" />
+              </Campo>
+            </div>
+          </Formulario>
+        </div>
+      ) : null}
+    </div>
+  );
+}

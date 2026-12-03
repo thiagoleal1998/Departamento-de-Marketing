@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Activity, BarChart3, Download, FileBarChart, Mail, Plug, TrendingUp } from "lucide-react";
 import { RelatorioOperacional } from "@/features/relatorios/relatorio-operacional";
 import { ComoApuramos } from "@/features/relatorios/como-apuramos";
+import { BaseDeLeads } from "@/features/relatorios/base-leads";
 import { RelatorioAtividade } from "@/features/atividade/relatorio-atividade";
 import { exigirUsuario } from "@/lib/auth";
 import { pode } from "@/lib/permissions";
@@ -66,6 +67,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
         })}
       </nav>
       <ComoApuramos aba={aba} />
+      {aba === "rd" ? <BaseDeLeads /> : null}
+      {aba === "rd" ? <h2 className="border-t pt-4 text-base font-semibold">E-mails enviados</h2> : null}
       {aba === "divulgacao" ? await RelatorioDivulgacao(sp) : aba === "rd" ? await RelatorioEmails(sp) : aba === "operacional" ? <RelatorioOperacional /> : <RelatorioAtividade sp={sp} />}
     </div>
   );

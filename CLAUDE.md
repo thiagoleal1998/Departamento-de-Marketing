@@ -95,6 +95,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 | 0088 | `profiles.whatsapp`, opcional, somente dígitos (10 a 15) |
 | 0089 | `escala_feriados.modalidade` (`presencial`/`home_office`, padrão presencial) |
 | 0091 | `folgas.retorno` (date): dia em que a pessoa volta |
+| 0100 | `rd_leads_mensais`, `rd_base_posicoes` (base de leads, com os valores informados em 03/12/2026) |
 | 0099 | `tarefas.colaboradores` (uuid[]) e políticas de leitura/edição para todos os colaboradores |
 | 0098 | `escala_feriados.jornada_inicio` e `jornada_fim` (time, opcionais) |
 | 0097 | `tarefa_status` ganha `suspensa` e `cancelada`; `tarefas.status_motivo` |
@@ -153,6 +154,8 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - Abas: Divulgação, E-mails (RD Station), **Evolução do operacional** e Acessos e atividade. Em **toda aba** há o bloco "Como apuramos estes dados" (`como-apuramos.tsx`): **ao criar ou mudar um número de relatório, atualize o texto de fontes e fórmulas dessa aba**.
 - Evolução do operacional (`operacional.ts`, `relatorio-operacional.tsx`): tarefas do quadro + atas. Gráficos próprios em SVG (`graficos.tsx`, sem biblioteca; paleta de dados validada). Seções: leitura rápida, indicadores, evolução, **quem solicita** (filtro de mês, `quem-solicita.tsx`), pontos de correção (aprovação de quem, motivos de adiamento das atas e das tarefas, atrasadas por pessoa).
 - Limite conhecido: as tarefas guardam a data de criação, **não** a de conclusão; o tempo real de entrega por tarefa ainda não é medido.
+
+- **Base de leads** (v1.89.0, migration 0100, `base-leads*.ts(x)`): na aba E-mails (RD), mesmo sem o RD conectado. `rd_leads_mensais` (um por mês) e `rd_base_posicoes` (retrato por data, com plano e limite de ativos). Valores **manuais**, só liderança (RLS); não há leitura automática do RD para esses números. Sem a migration, mostra o aviso para rodá-la.
 
 ### Gestão (`src/app/(app)/gestao/`)
 - Abas (`gestao-abas.tsx`): Indicadores, Fluxos e processos, Perfis comportamentais, Férias, Escala de feriados.

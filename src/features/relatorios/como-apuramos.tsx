@@ -34,13 +34,18 @@ const TEXTOS: Record<Aba, Texto> = {
     titulo: "E-mails (RD Station)",
     fontes: [
       "API do RD Station Marketing (relatório de e-mails). Os números são buscados pelo botão de atualizar desta aba e guardados no painel, um registro por e-mail enviado. O RD informa dados até ontem e limita cerca de 60 consultas por hora.",
+      "Base de leads (novos cadastros por mês, total, ativos e franquia do plano): números informados pela liderança no botão “Atualizar números da base”, a partir do que o RD Station mostra. Não são lidos automaticamente.",
     ],
     calculos: [
       "Nos cartões, entregues é a média de mensagens entregues por e-mail com esse dado disponível. Abertura e clique são as médias simples das taxas individuais: aberturas únicas ou cliques únicos divididos pelos entregues de cada e-mail com dados e entregas acima de zero.",
       "Nas tabelas por público, período, regime e produto, a taxa de abertura é a soma das aberturas únicas dividida pela soma dos entregues; a de clique segue o mesmo cálculo com os cliques únicos.",
+      "Base de leads: não ativos = total − ativos; uso da franquia = ativos ÷ limite do plano; folga = limite − ativos. “Perto do limite” a partir de 90%. A média usa os três meses mais recentes informados, e os dias de folga são folga ÷ (média ÷ 30).",
       "Cruzamento com a divulgação: o e-mail é ligado ao produto, ao período e ao regime divulgados no mesmo dia (usando a tabela de Divulgação).",
     ],
-    limites: ["Se a conta do RD Station não estiver conectada, esta aba fica vazia."],
+    limites: [
+      "Se a conta do RD Station não estiver conectada, a parte de e-mails fica vazia (a base de leads aparece mesmo assim).",
+      "A base de leads vale para a data escrita no bloco: só muda quando alguém atualiza os números.",
+    ],
   },
   surfer: {
     titulo: "SEO (Surfer)",
