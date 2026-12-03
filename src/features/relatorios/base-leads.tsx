@@ -4,6 +4,8 @@ import { hojeSP, dataBr } from "@/features/divulgacao/tipos";
 import { cn } from "@/lib/utils";
 import { GraficoColunas, Indicador } from "./graficos";
 import { EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
+import { BuscarAnoRD } from "./rd-ano-botoes";
+import { funilConfere } from "./projecao";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const rotuloMes = (aaaaMm: string) => `${MESES[Number(aaaaMm.slice(5, 7)) - 1]}/${aaaaMm.slice(0, 4)}`;
@@ -22,9 +24,12 @@ function mesesRecentes(hoje: string) {
 /** Base de leads do RD Station: entradas por mês, tamanho da base e uso da franquia do plano. */
 export async function BaseDeLeads() {
   const supabase = await criarClienteServidor();
-  const [mesesR, posicaoR] = await Promise.all([
-    supabase.from("rd_leads_mensais").select("mes, novos").order("mes", { ascending: false }).limit(12),
+  const ano = Number(hojeSP().slice(0, 4));
+  const [mesesR, posicaoR, apiR] = await Promise.all([
+    supabase.from("rd_leads_mensais").select("mes, novos").order("mes", { ascending: false }).limit(36),
     supabase.from("rd_base_posicoes").select("referencia, total, ativos, plano, limite_ativos").order("referencia", { ascending: false }).limit(1),
+    // Sem a 0101 não há funil nem botão de busca: o ano mostra só o que foi informado.
+    supabase.from("rd_mensal_api").select("mes, funil_contatos, completo").gte("mes", `${ano}-01-01`),
   ]);
 
   if (mesesR.error || posicaoR.error) {
@@ -36,13 +41,30 @@ export async function BaseDeLeads() {
   const ultimos = meses.slice(-3);
   const media = ultimos.length ? Math.round(ultimos.reduce((t, m) => t + m.novos, 0) / ultimos.length) : 0;
 
-  /** Variação sobre o mês anterior, quando ele é mesmo o mês imediatamente antes. */
+  // O ano inteiro, mês a mês: o número informado; sem ele, o funil do RD (só quando confere com os informados).
+  const hoje = hojeSP();
+  const mesAtual = hoje.slice(0, 7);
+  const api = ((apiR.data as { mes: string; funil_contatos: number | null; completo: boolean }[] | null) ?? []).map((x) => ({ ...x, mes: x.mes.slice(0, 7) }));
+  const informados = new Map(meses.map((m) => [m.mes.slice(0, 7), m.novos]));
+  const funil = new Map(api.filter((x) => x.funil_contatos !== null).map((x) => [x.mes, x.funil_contatos!]));
+  const confere = funilConfere(informados, funil) === "confere";
+  const doAno = Array.from({ length: 12 }, (_, i) => {
+    const mes = `${ano}-${String(i + 1).padStart(2, "0")}`;
+    const informado = informados.get(mes);
+    const peloFunil = informado === undefined && confere && funil.has(mes);
+    return { mes, novos: informado ?? (peloFunil ? funil.get(mes)! : null), peloFunil, emAndamento: mes === mesAtual, futuro: mes > mesAtual };
+  });
+  const fechados = doAno.filter((m) => m.novos !== null && !m.emAndamento);
+  const soma = fechados.reduce((t, m) => t + m.novos!, 0);
+  const faltam = doAno.filter((m) => m.novos === null && m.mes < mesAtual).length;
+  // Meses que ainda vale buscar no RD (no dia 1º o mês atual não tem nada: os dados vão até ontem).
+  const aBuscar = doAno.filter((m) => !m.futuro && (m.emAndamento ? !hoje.endsWith("-01") : !api.find((x) => x.mes === m.mes)?.completo));
+
+  /** Variação sobre o mês anterior, quando os dois meses estão fechados e com número. */
   const variacao = (i: number) => {
-    const atual = meses[i];
-    const antes = meses[i - 1];
-    if (!antes || antes.novos === 0) return null;
-    const [a, m] = atual.mes.split("-").map(Number);
-    if (new Date(Date.UTC(a, m - 2, 1)).toISOString().slice(0, 10) !== antes.mes) return null;
+    const atual = doAno[i];
+    const antes = doAno[i - 1];
+    if (!antes?.novos || atual.novos === null || atual.emAndamento) return null;
     return ((atual.novos - antes.novos) / antes.novos) * 100;
   };
 
@@ -106,40 +128,61 @@ export async function BaseDeLeads() {
         </>
       ) : null}
 
-      {ultimos.length > 0 ? (
-        <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
-          <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-            <h3 className="text-sm font-semibold">Novos leads nos últimos {ultimos.length} meses</h3>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-1.5 font-medium">Mês</th>
-                  <th className="py-1.5 text-right font-medium">Novos leads</th>
-                  <th className="py-1.5 text-right font-medium">Sobre o mês anterior</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {ultimos.map((m) => {
-                  const v = variacao(meses.indexOf(m));
-                  return (
-                    <tr key={m.mes}>
-                      <td className="py-1.5">{rotuloMes(m.mes)}</td>
-                      <td className="py-1.5 text-right font-medium tabular-nums">{n(m.novos)}</td>
-                      <td className="py-1.5 text-right text-xs tabular-nums text-muted-foreground">{v === null ? "—" : `${v > 0 ? "+" : ""}${um(v)}%`}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="text-xs text-muted-foreground">
-              Soma: {n(ultimos.reduce((t, m) => t + m.novos, 0))} · média de {n(media)} por mês.
-            </p>
-          </div>
-          <GraficoColunas titulo="Entrada de novos cadastros" rotulos={meses.map((m) => rotuloMes(m.mes))} series={[{ nome: "Novos leads", valores: meses.map((m) => m.novos) }]} />
-        </div>
+      {apiR.error ? null : <BuscarAnoRD ano={ano} meses={aBuscar.map((m) => ({ valor: m.mes, rotulo: rotuloMes(m.mes) }))} />}
+      {faltam > 0 ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {faltam === 1 ? "Falta 1 mês" : `Faltam ${faltam} meses`} de {ano}.{" "}
+          {funil.size === 0
+            ? `Clique em “Buscar ${ano} no RD Station” ou lance os números em “Atualizar números da base”.`
+            : `O funil do RD não confere com os números informados e não foi usado (veja os valores dele em “${ano} mês a mês”). Lance os números em “Atualizar números da base”.`}
+        </p>
       ) : null}
 
-      <EditarBaseLeads meses={mesesRecentes(hojeSP())} hoje={hojeSP()} atual={posicao} />
+      <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
+        <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+          <h3 className="text-sm font-semibold">Novos leads em {ano}</h3>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="py-1.5 font-medium">Mês</th>
+                <th className="py-1.5 text-right font-medium">Novos leads</th>
+                <th className="py-1.5 text-right font-medium">Sobre o mês anterior</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {doAno.map((m, i) => {
+                const v = variacao(i);
+                return (
+                  <tr key={m.mes}>
+                    <td className="py-1.5">
+                      {rotuloMes(m.mes)}
+                      {m.emAndamento ? <span className="ml-1 text-xs text-muted-foreground">(em andamento)</span> : null}
+                    </td>
+                    <td className="py-1.5 text-right font-medium tabular-nums">
+                      {m.novos === null ? "—" : n(m.novos)}
+                      {m.peloFunil ? <span className="ml-1 text-xs font-normal text-muted-foreground">funil</span> : null}
+                    </td>
+                    <td className="py-1.5 text-right text-xs tabular-nums text-muted-foreground">{v === null ? "—" : `${v > 0 ? "+" : ""}${um(v)}%`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {fechados.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Soma: {n(soma)} em {fechados.length} {fechados.length === 1 ? "mês fechado" : "meses fechados"} · média de {n(Math.round(soma / fechados.length))} por mês.
+            </p>
+          ) : null}
+        </div>
+        <GraficoColunas
+          titulo="Entrada de novos cadastros"
+          descricao={`${ano}, mês a mês. Mês sem coluna ainda não tem número.`}
+          rotulos={doAno.map((m) => rotuloMes(m.mes).slice(0, 3))}
+          series={[{ nome: "Novos leads", valores: doAno.map((m) => m.novos) }]}
+        />
+      </div>
+
+      <EditarBaseLeads meses={mesesRecentes(hoje)} hoje={hoje} atual={posicao} />
     </section>
   );
 }

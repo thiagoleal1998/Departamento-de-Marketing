@@ -3,7 +3,6 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataBr, hojeSP } from "@/features/divulgacao/tipos";
 import { cn } from "@/lib/utils";
 import { Indicador } from "./graficos";
-import { BuscarAnoRD } from "./rd-ano-botoes";
 import { EditarMeta } from "./base-leads-form";
 import { funilConfere, mesesDaMeta, quandoAtinge, ritmoAtual, type Posicao } from "./projecao";
 
@@ -99,9 +98,6 @@ export async function MetaEHistorico() {
   const chegadaPrevista = base && meta ? quandoAtinge(base, alvo, meta.ritmo_mensal) : null;
   const pctMeta = atual ? (atual.ativos / alvo) * 100 : 0;
 
-  // No dia 1º o mês atual ainda não tem nada no RD (os dados vão até ontem).
-  const anteriores = meses.filter((m) => (m === mesAtual ? !hoje.endsWith("-01") : !api.get(m)?.completo));
-
   return (
     <>
       {atual ? (
@@ -182,7 +178,6 @@ export async function MetaEHistorico() {
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">{ano} mês a mês</h2>
-        <BuscarAnoRD ano={ano} meses={anteriores.map((m) => ({ valor: m, rotulo: rotulo(m) }))} />
         <div className="overflow-x-auto rounded-xl border bg-card p-4 shadow-sm">
           <table className="w-full text-sm">
             <thead>
