@@ -95,6 +95,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 | 0088 | `profiles.whatsapp`, opcional, somente dígitos (10 a 15) |
 | 0089 | `escala_feriados.modalidade` (`presencial`/`home_office`, padrão presencial) |
 | 0091 | `folgas.retorno` (date): dia em que a pessoa volta |
+| 0103 | `ponto_indicadores` (indicadores de ponto; dados fora do repositório) |
 | 0102 | `tarefa_recorrencias`, `tarefas.recorrencia_id`/`recorrencia_data` (tarefas recorrentes) |
 | 0101 | `rd_mensal_api`, `rd_meta` (histórico mensal do RD e meta de ativos) |
 | 0100 | `rd_leads_mensais`, `rd_base_posicoes` (base de leads, com os valores informados em 03/12/2026) |
@@ -166,6 +167,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 
 ### Gestão (`src/app/(app)/gestao/`)
 - Abas (`gestao-abas.tsx`): **Equipe** (primeira; `/gestao` redireciona para ela), Indicadores (`/gestao/indicadores`), Fluxos e processos, Férias, Folgas, Escala de feriados, Setores.
+- **Ponto** (v1.97.0, migration 0103, `features/equipe/ponto.tsx`, `/gestao/equipe/[id]`): só pessoal de Marketing. Dados pessoais e o **repositório é público**: nunca pôr números de ponto, atestado ou saldo em código, migration ou documentação; cargas ficam em `supabase/private/` (ignorada pelo Git). RLS: gerente vê todos; líder, o próprio e o de colaboradores. Colaborador não vê.
 - **Equipe** (v1.92.0): seções `equipe-abas.tsx`: Membros (`/gestao/equipe`, um cartão por perfil ativo: cargo, contatos, ausência de hoje e perfil DISC) e Perfis comportamentais (continua em `/gestao/perfis`). Ordem por cargo em `features/equipe/hierarquia.ts` (a mesma dos contatos públicos).
 - **Indicadores** são dos **chamados** (Central de Solicitações) e a tela diz isso; o tempo médio de resolução usa a data real da conclusão (histórico) e informa quantos chamados entram.
 - **Escala de feriados**: diretoria e gerência (cargo com "Diretor" ou "Gerente") ficam fora da estatística (`features/feriados/participantes.ts`).

@@ -128,6 +128,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0103 | `ponto_indicadores` (estrutura; os dados não ficam no repositório) |
 | 0102 | `tarefa_recorrencias`, `tarefas.recorrencia_id` e `recorrencia_data` |
 | 0101 | `rd_mensal_api` (funil e automações por mês) e `rd_meta` (meta de ativos e projeção de referência) |
 | 0100 | `rd_leads_mensais` e `rd_base_posicoes` (base de leads do RD) com os números de set–nov/2026 |
@@ -202,6 +203,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.97.0** | Gestão > Equipe: **perfil de cada membro** com os **indicadores de ponto** por período (migration 0103) |
 | **1.96.1** | Relatórios: removido o botão Atualizar da base de leads; os leads ativos seguem informados à mão |
 | **1.96.0** | Relatórios: botão **Atualizar** na base de leads (relê a planilha e consulta as contagens das segmentações do RD) |
 | **1.95.0** | Relatórios: o **total da base** vem da planilha automaticamente; **leads ativos** são atualizados em um campo só, com aviso quando ficam de um dia para outro |

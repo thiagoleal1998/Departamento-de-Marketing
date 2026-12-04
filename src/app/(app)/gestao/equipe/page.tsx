@@ -73,7 +73,11 @@ export default async function EquipePage() {
                     <div className="flex items-start gap-3">
                       <Avatar nome={p.nome} src={p.avatar_url} className="size-14 shrink-0 text-base" />
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold leading-tight">{p.nome}</h3>
+                        <h3 className="font-semibold leading-tight">
+                          <Link href={`/gestao/equipe/${p.id}`} className="hover:underline">
+                            {p.nome}
+                          </Link>
+                        </h3>
                         {p.nome_exibicao ? <p className="truncate text-xs text-muted-foreground">“{p.nome_exibicao}”</p> : null}
                         <p className="text-sm text-muted-foreground">{p.cargo ?? "Cargo não informado"}</p>
                       </div>
@@ -98,7 +102,11 @@ export default async function EquipePage() {
                       ) : null}
                     </div>
 
-                    <div className="mt-auto border-t pt-3 text-xs">
+                    <Link href={`/gestao/equipe/${p.id}`} className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                      Abrir perfil <ArrowRight className="size-3.5" />
+                    </Link>
+
+                    <div className="border-t pt-3 text-xs">
                       {perfil && fator ? (
                         <Link href={`/gestao/perfis/${perfil.id}`} className="flex items-center justify-between gap-2 hover:underline">
                           <span>
