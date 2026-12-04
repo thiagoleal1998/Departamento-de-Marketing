@@ -78,7 +78,7 @@ export default async function DashboardPage() {
         // à direita, a divulgação do dia.
         <div className="space-y-5 border-b pb-6">
           {/* Cumprimento à esquerda; agenda de hoje e amanhã à direita. */}
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)]">
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)]">
             <div className="space-y-1">
               <h1 className="text-2xl font-semibold tracking-tight">{`Olá, ${usuario.nome.split(" ")[0]} 👋`}</h1>
               <p className="text-sm text-muted-foreground">Veja o panorama da operação e o que precisa da sua atenção.</p>
@@ -88,7 +88,7 @@ export default async function DashboardPage() {
             </Suspense>
           </div>
           {/* As duas caixas começam e terminam na mesma altura. */}
-          <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
             <div className="min-w-0 [&>*]:h-full">
               <Suspense fallback={<EsqueletoAlertas />}>
                 <ComLimite de={AlertasDestinos} titulo="Os alertas dos destinos" ms={45_000} />

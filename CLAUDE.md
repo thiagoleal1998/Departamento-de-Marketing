@@ -199,6 +199,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - v1.71.3: o item **Criação** foi removido de `NAVEGACAO` (`src/lib/navigation.ts`) a pedido do usuário ("não está servindo pra nada"). A rota `/criacao` e o código de `src/features/criacao/` continuam no projeto; para reativar, recoloque o item (href `/criacao`, ícone `Palette`, gradiente `from-fuchsia-500 to-purple-600`). Sem migration.
 
 ### Dashboard
+- v1.91.2: toda grade que contém o letreiro (ou outro texto em linha única) precisa de `grid-cols-1` no tamanho base; sem isso a coluna cresce até o `w-max` e a página rola para os lados no tablet.
 - v1.78.1: `proximoDiaUtil(iso, extras)` pula fim de semana, feriados **nacionais** (`features/feriados/calendario.ts`) e `feriados_extras`; pontos facultativos não são pulados. `AlertasDestinos` nunca retorna `null`: sem destino (planilha sem a semana ou só “TODOS”) mostra `SemDestinos` com o motivo. Sem migration.
 - v1.84.0: o mesmo quadro mostra a **escala dos próximos feriados** (`escala-proximos.tsx`): feriados nacionais, facultativos e extras dos próximos 45 dias (sem nenhum, o próximo). Com escalados, nomes e modalidade; sem escalados e com `escala_avisos` na data, “Todos de folga”; senão, “Não definida”. Sem migration.
 - v1.71.1: o quadro é um carrossel (`carrossel-ausencias.tsx`, client): folgas primeiro, férias depois; setas, rolagem por toque e atalhos "Folgas"/"Férias". O servidor monta os itens (textos e cores prontos) e só passa dados simples ao client.

@@ -60,7 +60,7 @@ export async function AgendaHoje() {
     : undefined;
 
   return (
-    <section aria-label="Agenda de hoje e de amanhã" className="w-full space-y-2">
+    <section aria-label="Agenda de hoje e de amanhã" className="w-full min-w-0 space-y-2">
       <Letreiro rotulo="Hoje" dia={dias[0]} aviso={aviso} />
       <Letreiro rotulo="Amanhã" dia={dias[1]} />
     </section>
