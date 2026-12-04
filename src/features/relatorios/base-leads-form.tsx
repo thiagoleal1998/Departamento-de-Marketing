@@ -147,3 +147,39 @@ export function EditarMeta({
     </div>
   );
 }
+
+/** Atualização do dia: só o número de leads ativos que o RD mostra; o resto é preenchido pelo painel. */
+export function AtualizarAtivos({ hoje, total, atual, desatualizado, quando }: { hoje: string; total: number; atual: PosicaoAtual; desatualizado: boolean; quando: string }) {
+  const [salvando, iniciar] = useTransition();
+  const [retorno, setRetorno] = useState<{ ok?: boolean; erro?: string } | null>(null);
+  return (
+    <form
+      className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${desatualizado ? "border-amber-400/60 bg-amber-500/10" : "bg-card"}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const dados = new FormData(form);
+        setRetorno(null);
+        iniciar(async () => {
+          const r = await salvarPosicaoDaBase(dados).catch(() => ({ erro: "Não foi possível salvar. Tente novamente." }));
+          setRetorno(r);
+          if (!("erro" in r) || !r.erro) form.reset();
+        });
+      }}
+    >
+      <input type="hidden" name="referencia" value={hoje} />
+      <input type="hidden" name="total" value={total} />
+      <input type="hidden" name="plano" value={atual.plano} />
+      <input type="hidden" name="limite" value={atual.limite_ativos} />
+      <label htmlFor="ativos-hoje" className="font-medium">
+        {desatualizado ? `Ativos informados ${quando}. Qual é o número de hoje?` : "Ativos de hoje já informados. Corrigir:"}
+      </label>
+      <Input id="ativos-hoje" name="ativos" inputMode="numeric" placeholder="Leads ativos no RD" required className="h-9 w-44" />
+      <Button type="submit" size="sm" disabled={salvando}>
+        {salvando ? <Loader2 className="size-4 animate-spin" /> : null} Salvar
+      </Button>
+      {retorno?.erro ? <span className="text-xs text-destructive">{retorno.erro}</span> : null}
+      {retorno?.ok ? <span className="text-xs text-emerald-600">Salvo.</span> : null}
+    </form>
+  );
+}

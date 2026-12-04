@@ -202,6 +202,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.95.0** | Relatórios: o **total da base** vem da planilha automaticamente; **leads ativos** são atualizados em um campo só, com aviso quando ficam de um dia para outro |
 | **1.94.1** | Relatórios: coluna **Total geral** na tabela de leads por mês e ano; os 1.046 aparecem como “Antes de 2018” |
 | **1.94.0** | Relatórios > RD Station: novos leads por mês e ano **direto da planilha de leads**, atualizados a cada abertura (variáveis `LEADS_PLANILHA_ID` e `LEADS_PLANILHA_ABA`) |
 | **1.93.0** | Tarefas **recorrentes**: escolha as datas (repetição ou avulsas) e a antecedência; os cards são criados sozinhos (migration 0102) |

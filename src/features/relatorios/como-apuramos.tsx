@@ -34,7 +34,7 @@ const TEXTOS: Record<Aba, Texto> = {
     titulo: "RD Station",
     fontes: [
       "API do RD Station Marketing (relatório de e-mails). Os números são buscados pelo botão de atualizar desta aba e guardados no painel, um registro por e-mail enviado. O RD informa dados até ontem e limita cerca de 60 consultas por hora.",
-      "Novos leads por mês e ano: tabela dinâmica da planilha de leads (contagem de contatos pelo mês da primeira conversão), lida a cada abertura da tela. Só a tabela é lida, nunca a lista com os dados das pessoas. Total, ativos e franquia do plano: informados pela liderança em “Atualizar números da base”.",
+      "Novos leads por mês e ano: tabela dinâmica da planilha de leads (contagem de contatos pelo mês da primeira conversão), lida a cada abertura da tela. Só a tabela é lida, nunca a lista com os dados das pessoas. Total da base: o total geral da mesma planilha, a cada abertura. Leads ativos, plano e franquia: informados pela liderança (o RD Station não oferece esses números pela API).",
     ],
     calculos: [
       "Nos cartões, entregues é a média de mensagens entregues por e-mail com esse dado disponível. Abertura e clique são as médias simples das taxas individuais: aberturas únicas ou cliques únicos divididos pelos entregues de cada e-mail com dados e entregas acima de zero.",

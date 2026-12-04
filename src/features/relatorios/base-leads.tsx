@@ -3,7 +3,8 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { hojeSP, dataBr } from "@/features/divulgacao/tipos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { GraficoColunas, Indicador } from "./graficos";
-import { EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
+import { AtualizarAtivos, EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
+import { diasEntre } from "./projecao";
 import { leadsDaPlanilha } from "./leads-planilha";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -70,6 +71,10 @@ export async function BaseDeLeads() {
     return ((atual.novos - antes.novos) / antes.novos) * 100;
   };
 
+  // O total vem da planilha (lida agora); os ativos só o RD mostra, então são informados.
+  const total = dados?.total ?? posicao?.total ?? 0;
+  const idade = posicao ? Math.max(0, diasEntre(posicao.referencia, hoje)) : 0;
+  const quandoAtivos = idade === 0 ? "hoje" : idade === 1 ? "ontem" : `há ${idade} dias`;
   const uso = posicao ? (posicao.ativos / posicao.limite_ativos) * 100 : 0;
   const folga = posicao ? posicao.limite_ativos - posicao.ativos : 0;
   const nivel =
@@ -86,14 +91,18 @@ export async function BaseDeLeads() {
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Users className="size-4 text-primary" /> Tamanho da base e franquia
         </h2>
-        {posicao ? <p className="text-xs text-muted-foreground">Base na posição de {dataBr(posicao.referencia)} · números informados pela liderança</p> : null}
+        {posicao ? (
+          <p className="text-xs text-muted-foreground">
+            {dados ? "Total lido da planilha agora" : `Total informado em ${dataBr(posicao.referencia)}`} · ativos informados em {dataBr(posicao.referencia)}
+          </p>
+        ) : null}
       </header>
 
       {posicao ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Indicador rotulo="Total de leads na base" valor={n(posicao.total)} detalhe={`${n(posicao.total - posicao.ativos)} não ativos`} />
-            <Indicador rotulo="Leads ativos (RD Station)" valor={n(posicao.ativos)} detalhe={posicao.total ? `${um((posicao.ativos / posicao.total) * 100)}% da base` : undefined} />
+            <Indicador rotulo="Total de leads na base" valor={n(total)} detalhe={`${n(Math.max(0, total - posicao.ativos))} não ativos`} />
+            <Indicador rotulo="Leads ativos (RD Station)" valor={n(posicao.ativos)} detalhe={`${total ? `${um((posicao.ativos / total) * 100)}% da base · ` : ""}informado ${quandoAtivos}`} tom={idade > 1 ? "atencao" : undefined} />
             <Indicador rotulo={`Franquia do plano ${posicao.plano}`} valor={n(posicao.limite_ativos)} detalhe="leads ativos contemplados" />
             <Indicador
               rotulo={folga < 0 ? "Acima da franquia" : "Folga até o limite"}
@@ -102,6 +111,8 @@ export async function BaseDeLeads() {
               tom={uso >= 90 ? "atencao" : "bom"}
             />
           </div>
+
+          <AtualizarAtivos hoje={hoje} total={total} atual={posicao} desatualizado={idade > 0} quando={quandoAtivos} />
 
           <div className="space-y-2 rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
