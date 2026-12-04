@@ -54,7 +54,7 @@ export function AusentesHojeCliente({ ausentes }: { ausentes: Ausente[] }) {
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
         aria-label={`Ausentes hoje: ${resumo}`}
-        className="flex h-9 items-center gap-2.5 rounded-full border bg-card px-3 text-sm shadow-sm transition-colors hover:bg-accent/50"
+        className="flex h-9 items-center gap-2 whitespace-nowrap rounded-full border bg-card px-3 text-sm shadow-sm transition-colors hover:bg-accent/50"
       >
         {contagem.map(({ tipo, total }) => {
           const { icone: Icone, frase, cor } = VISUAL[tipo];
@@ -62,7 +62,7 @@ export function AusentesHojeCliente({ ausentes }: { ausentes: Ausente[] }) {
             <span key={tipo} className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold">
               <Icone className={cn("size-4", cor)} aria-hidden />
               {total}
-              <span className="hidden md:inline">{frase}</span>
+              <span className="hidden xl:inline">{frase}</span>
             </span>
           );
         })}

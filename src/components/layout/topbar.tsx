@@ -30,8 +30,9 @@ export async function Topbar({
   const { itens, naoLidas } = await obterNotificacoes();
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card px-4 sm:px-6">
-      <div className="lg:hidden">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-card px-4 sm:px-6">
+      {/* Abaixo de xl a barra é compacta (tablet): o nome do departamento não pode ser espremido. */}
+      <div className="min-w-0 sm:shrink-0 sm:whitespace-nowrap lg:hidden">
         <NomeMarca />
       </div>
       <div className="hidden items-center gap-2 sm:flex lg:mr-auto">
@@ -45,13 +46,13 @@ export async function Topbar({
         </Suspense>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 xl:gap-3">
         <AtivarPush />
         <AtualizarPagina />
         <ThemeToggle />
         <BotaoChatTopo naoLidas={chatNaoLidas} />
         <NotificacoesBell itens={itens} naoLidas={naoLidas} />
-        <Badge variant="secondary" className="hidden sm:inline-flex">
+        <Badge variant="secondary" className="hidden xl:inline-flex">
           {PAPEL_LABEL[usuario.role]}
         </Badge>
         <Link
@@ -59,7 +60,7 @@ export async function Topbar({
           className="flex items-center gap-3 rounded-lg px-1 py-1 transition-colors hover:bg-accent/50"
           title="Meu perfil"
         >
-          <div className="hidden text-right sm:block">
+          <div className="hidden whitespace-nowrap text-right xl:block">
             <p className="text-sm font-medium leading-tight">{usuario.nome}</p>
             <p className="text-xs text-muted-foreground">
               {usuario.cargo ?? "—"}

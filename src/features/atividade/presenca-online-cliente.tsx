@@ -32,14 +32,17 @@ export function PresencaOnlineCliente({ inicial, euId, compacto = false }: { ini
   if (compacto) {
     const mostradas = pessoas.slice(0, 6);
     return (
-      <div className="flex items-center gap-2.5 rounded-full border bg-card px-3 py-1 text-sm shadow-sm" aria-live="polite">
+      <div className="flex h-9 items-center gap-2 whitespace-nowrap rounded-full border bg-card px-3 text-sm shadow-sm xl:gap-2.5" aria-live="polite" title={pessoas.length === 0 ? "Ninguém online" : `${pessoas.length} online`}>
         <span className="relative flex size-2.5 shrink-0">
           <span className={cn("absolute inline-flex size-full rounded-full opacity-60", pessoas.length > 0 && "animate-ping bg-emerald-500")} />
           <span className={cn("relative inline-flex size-2.5 rounded-full", pessoas.length > 0 ? "bg-emerald-500" : "bg-muted-foreground/40")} />
         </span>
-        <span className="whitespace-nowrap text-xs font-semibold">{pessoas.length === 0 ? "Ninguém online" : `${pessoas.length} online`}</span>
+        <span className="text-xs font-semibold">
+          <span className="xl:hidden">{pessoas.length}</span>
+          <span className="hidden xl:inline">{pessoas.length === 0 ? "Ninguém online" : `${pessoas.length} online`}</span>
+        </span>
         {mostradas.length > 0 ? (
-          <ul className="hidden items-center -space-x-2 md:flex">
+          <ul className="hidden items-center -space-x-2 xl:flex">
             {mostradas.map((p) => (
               <li
                 key={p.id}

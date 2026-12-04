@@ -103,7 +103,7 @@ export function AtivarPush() {
         title="As notificações estão bloqueadas neste navegador. Libere nas configurações do site (cadeado ao lado do endereço)."
         className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground sm:flex"
       >
-        <BellOff className="size-4" /> Avisos bloqueados
+        <BellOff className="size-4" /> <span className="hidden xl:inline">Avisos bloqueados</span>
       </span>
     );
   }
@@ -122,7 +122,7 @@ export function AtivarPush() {
         ) : (
           <BellRing className="size-4" />
         )}
-        <span className="hidden sm:inline">Ativar avisos</span>
+        <span className="hidden whitespace-nowrap xl:inline">Ativar avisos</span>
       </button>
       {erro ? (
         <p className="absolute right-0 top-full z-50 mt-1 w-64 rounded-md border bg-popover p-2 text-xs text-destructive shadow">
