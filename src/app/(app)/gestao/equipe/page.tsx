@@ -20,6 +20,13 @@ import type { Profile } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
+/** O apelido só aparece se acrescentar algo: se todas as palavras já estão no nome, é repetição. */
+function apelidoDiferente(nome: string, apelido: string | null | undefined) {
+  const palavras = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/).filter(Boolean);
+  const doNome = new Set(palavras(nome));
+  return apelido && palavras(apelido).some((p) => !doNome.has(p)) ? apelido : null;
+}
+
 /** Número para o link do WhatsApp: sem o código do país, assume Brasil. */
 const paraWhatsapp = (numero: string) => (numero.length <= 11 ? `55${numero}` : numero);
 
@@ -78,7 +85,7 @@ export default async function EquipePage() {
                             {p.nome}
                           </Link>
                         </h3>
-                        {p.nome_exibicao ? <p className="truncate text-xs text-muted-foreground">“{p.nome_exibicao}”</p> : null}
+                        {apelidoDiferente(p.nome, p.nome_exibicao) ? <p className="truncate text-xs text-muted-foreground">“{p.nome_exibicao}”</p> : null}
                         <p className="text-sm text-muted-foreground">{p.cargo ?? "Cargo não informado"}</p>
                       </div>
                     </div>
