@@ -14,6 +14,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { ehLideranca } from "@/lib/permissions";
 import { PainelLideranca } from "@/features/dashboard/painel-lideranca";
+import { AntecipeSe } from "@/features/dashboard/antecipe-se";
 import { CorridasDeVendas } from "@/features/dashboard/corridas-vendas";
 import { ProximasAusencias } from "@/features/dashboard/proximas-ausencias";
 import { DivulgacaoHoje } from "@/features/divulgacao/divulgacao-hoje";
@@ -109,6 +110,11 @@ export default async function DashboardPage() {
       ) : (
         <PageHeader titulo={`Olá, ${usuario.nome.split(" ")[0]} 👋`} descricao="Aqui está o resumo do seu dia." />
       )}
+
+      {/* O que começa nos próximos 7 dias, para todos. */}
+      <Suspense fallback={null}>
+        <ComLimite de={AntecipeSe} titulo="O que vem nos próximos dias" ms={15_000} />
+      </Suspense>
 
       {/* Corridas de vendas em andamento e próximas, para todos. */}
       <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-muted/50" />}>

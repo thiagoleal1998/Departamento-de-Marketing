@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { servicoDisponivel } from "@/lib/supabase/admin";
 import { executarLembretes } from "@/features/lembretes/executar";
 import { avisarCorridasEncerradas } from "@/features/comercial/corridas-ganhador";
+import { executarAntecipacao } from "@/features/antecipacao/executar";
 import { gerarRecorrentes } from "@/features/operacional/recorrencia-servidor";
 
 export const maxDuration = 60;
@@ -22,5 +23,9 @@ export async function GET(req: NextRequest) {
     console.error("[corrida encerrada]", e);
     return 0;
   });
-  return NextResponse.json({ recorrentes, corridas, ...(await executarLembretes()) });
+  const antecipacao = await executarAntecipacao().catch((e) => {
+    console.error("[antecipação]", e);
+    return null;
+  });
+  return NextResponse.json({ recorrentes, corridas, antecipacao, ...(await executarLembretes()) });
 }

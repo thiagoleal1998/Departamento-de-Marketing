@@ -2,19 +2,14 @@ import "server-only";
 import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
 import { hojeSP } from "@/features/divulgacao/tipos";
-import { registrarEventosTarefa } from "@/features/operacional/historico";
+import { criarCardAutomatico, pessoasDosCards } from "@/features/antecipacao/card";
 import { formatarData, prazoParaGravar } from "@/lib/utils";
 import { buscarCondicoes } from "./condicoes";
 import { corridasEncerradas, type Corrida } from "./corridas";
 
 /** Corridas que terminaram antes disto são de quando o aviso ainda não existia: não geram card. */
 const DESDE = "2026-12-04";
-/** Quem pede e quem executa a divulgação do ganhador (nomes como no perfil do painel). */
-const SOLICITANTE = "Thiago Leal";
-const RESPONSAVEL = "Gustavo";
-const COLABORADOR = "Shayene";
 const DIAS_PRAZO = 7;
-const PRIORIDADE = 3;
 
 const chaveDe = (c: Corrida) => `${c.hotel}|${c.inicio ?? ""}|${c.fim}`.toLowerCase();
 
@@ -30,15 +25,8 @@ export async function avisarCorridasEncerradas(): Promise<number> {
   if (encerradas.length === 0) return 0;
 
   const admin = criarClienteAdmin();
-  const { data: perfis } = await admin.from("profiles").select("id, nome").eq("ativo", true);
-  const achar = (nome: string) => ((perfis as { id: string; nome: string }[] | null) ?? []).find((p) => p.nome.startsWith(nome))?.id;
-  const solicitante = achar(SOLICITANTE);
-  const responsavel = achar(RESPONSAVEL);
-  const colaborador = achar(COLABORADOR);
-  if (!responsavel) {
-    console.error("[corrida encerrada] responsável não encontrado nos perfis ativos");
-    return 0;
-  }
+  const pessoas = await pessoasDosCards(admin);
+  if (!pessoas) return 0;
 
   let criados = 0;
   for (const c of encerradas) {
@@ -60,25 +48,17 @@ export async function avisarCorridasEncerradas(): Promise<number> {
     ]
       .filter(Boolean)
       .join("\n\n");
-    const base = { titulo, descricao, status: "a_fazer", ordem: 0, prazo: prazoParaGravar(prazo), responsavel_id: responsavel, solicitante: SOLICITANTE, prioridade: PRIORIDADE, tag: "Corrida de vendas" };
-    let r = await admin.from("tarefas").insert({ ...base, colaborador_id: colaborador ?? null, colaboradores: colaborador ? [colaborador] : [] }).select("id").single();
-    // Sem a migration 0099 não existe a lista de colaboradores.
-    if (r.error) r = await admin.from("tarefas").insert({ ...base, colaborador_id: colaborador ?? null }).select("id").single();
-    if (r.error) {
-      console.error("[corrida encerrada]", r.error.message);
+    const id = await criarCardAutomatico(admin, pessoas, { titulo, descricao, prazo, tag: "Corrida de vendas", origem: "Gerada pelo fim da corrida de vendas" });
+    if (!id) {
       await admin.from("comercial_corridas_avisos").delete().eq("chave", chave);
       continue;
     }
-    const id = (r.data as { id: string }).id;
     criados++;
     await admin.from("comercial_corridas_avisos").update({ tarefa_id: id }).eq("chave", chave);
-    await registrarEventosTarefa(id, solicitante ?? null, [{ campo: "criada", para: titulo, detalhe: "Gerada pelo fim da corrida de vendas" }]);
-
-    const pessoas = Array.from(new Set([solicitante, responsavel, colaborador].filter((x): x is string => !!x)));
     const aviso = `Corrida encerrada: divulgar o ganhador (${c.hotel})`;
     const link = "/operacional?tarefa=" + id;
-    await admin.from("notificacoes").insert(pessoas.map((destinatario_id) => ({ destinatario_id, tipo: "tarefa", titulo: aviso, link })));
-    await enviarPush(pessoas, { titulo: aviso, corpo: `Card criado com prazo em ${formatarData(prazoParaGravar(prazo))}.`, url: link });
+    await admin.from("notificacoes").insert(pessoas.todas.map((destinatario_id) => ({ destinatario_id, tipo: "tarefa", titulo: aviso, link })));
+    await enviarPush(pessoas.todas, { titulo: aviso, corpo: `Card criado com prazo em ${formatarData(prazoParaGravar(prazo))}.`, url: link });
   }
   return criados;
 }

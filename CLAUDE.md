@@ -85,6 +85,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 ## Migrations recentes (o usuário roda no SQL Editor)
 | Nº | O que cria |
 |---|---|
+| 0106 | `avisos_automaticos` (o que já foi avisado ou gerou card) |
 | 0105 | `comercial_corridas_avisos` (card do ganhador da corrida) |
 | 0104 | `comercial_sazonal_sync.encerrado_em`/`encerrado_por` (encerrar período sazonal) |
 | 0080 | Senhas: edição/exclusão pelo criador |
@@ -213,6 +214,12 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - v1.71.5 (Perfis comportamentais): quem sai da equipe tem o perfil apagado **e** o e-mail incluído em `EMAILS_FORA_DA_EQUIPE` (`src/features/perfis/tipos.ts`), senão a sincronização com a DISC RH recria a linha. Jessica Esteves (social.media@litoralverde.com.br) foi removida; backup da linha no scratchpad. Sem migration.
 - v1.71.4: a aba **SEO (Surfer)** saiu de Relatórios (`relatorios/page.tsx`; `?aba=surfer` agora cai em Divulgação). `relatorio-surfer.tsx`, `lib/surfer.ts` e o texto em `como-apuramos.tsx` ficam no projeto; para reativar, recoloque a aba e o ramo `aba === "surfer"`. Sem migration.
 - v1.71.3: o item **Criação** foi removido de `NAVEGACAO` (`src/lib/navigation.ts`) a pedido do usuário ("não está servindo pra nada"). A rota `/criacao` e o código de `src/features/criacao/` continuam no projeto; para reativar, recoloque o item (href `/criacao`, ícone `Palette`, gradiente `from-fuchsia-500 to-purple-600`). Sem migration.
+
+### Antecipação e cards automáticos (`src/features/antecipacao/`, v1.104.0, migration 0106)
+- Roda no cron de lembretes (diário, 8h). 7 dias antes (`DIAS_ANTES`): aviso no sino e push para **todos os ativos** e bloco “Antecipe-se” no painel. Fontes: projetos Eventos/Feiras/Famtour; calendário (Treinamento Agentes, Visita, Gravação); começo de corrida; feriados.
+- Cards (um por entrega, decisão do usuário): evento/feira/famtour = Matéria, E-mail, Vídeo; treinamento = Lâmina de agradecimento, Lâmina do campeão do sorteio (se houver), E-mail. **Prazo = dia em que termina.** Visita, gravação, corrida e feriado só avisam.
+- #TMJLV: um card por mês na primeira semana, prazo dia 7 (ou dia útil anterior).
+- Solicitante/responsável/colaboradora e prioridade em `card.ts` (usado também pelo ganhador da corrida). A chave não leva a data no card: se a data do evento mudar, avisa de novo mas **não** recria nem move o prazo; card excluído não volta.
 
 ### Dashboard
 - v1.91.2: toda grade que contém o letreiro (ou outro texto em linha única) precisa de `grid-cols-1` no tamanho base; sem isso a coluna cresce até o `w-max` e a página rola para os lados no tablet.

@@ -130,6 +130,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0106 | `avisos_automaticos` (avisos de antecipação e cards automáticos) |
 | 0105 | `comercial_corridas_avisos` (ganhador a divulgar quando a corrida encerra) |
 | 0104 | `comercial_sazonal_sync.encerrado_em` e `encerrado_por` (encerrar campanha sazonal) |
 | 0103 | `ponto_indicadores` (estrutura; os dados não ficam no repositório) |
@@ -207,6 +208,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.104.0** | **Antecipe-se**: aviso 7 dias antes de eventos, famtours, treinamentos, visitas, gravações, corridas e feriados; cards automáticos das entregas e card mensal do #TMJLV (migration 0106) |
 | **1.103.0** | Corrida de vendas encerrada gera o card **Divulgar o ganhador** (prazo de 1 semana), com aviso e destaque no painel (migration 0105) |
 | **1.102.0** | Comercial reorganizado em **Condições LPs**, Corrida de Vendas, Condições Exclusivas e Períodos Sazonais, com sub-abas em Condições LPs |
 | **1.101.0** | Comercial > Corrida de vendas: cada corrida marcada como **ativa**, programada ou encerrada, com filtros |
