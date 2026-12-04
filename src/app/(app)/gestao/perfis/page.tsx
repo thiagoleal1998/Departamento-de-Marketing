@@ -5,6 +5,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { ehLideranca } from "@/lib/permissions";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { GestaoAbas } from "@/features/perfis/gestao-abas";
+import { EquipeAbas } from "@/features/equipe/equipe-abas";
 import { SincronizarDisc } from "@/features/perfis/sincronizar-disc";
 import {
   FATOR_META,
@@ -55,9 +56,10 @@ export default async function PerfisPage() {
     <div className="space-y-6">
       <PageHeader
         titulo="Gestão"
-        descricao="Indicadores da operação e perfis comportamentais do time."
+        descricao="A equipe: membros e perfis comportamentais."
       />
-      <GestaoAbas ativa="perfis" />
+      <GestaoAbas ativa="equipe" />
+      <EquipeAbas ativa="perfis" />
 
       <p className="text-sm text-muted-foreground">
         {usuario.role === "gerente"

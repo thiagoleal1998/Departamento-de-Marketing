@@ -10,7 +10,9 @@ const MAPA = (() => {
   m.set("/dashboard", "Painel");
   m.set("/perfil", "Meu perfil");
   m.set("/chat", "Chat");
-  m.set("/gestao", "Gestão · Indicadores");
+  m.set("/gestao", "Gestão");
+  m.set("/gestao/equipe", "Gestão · Equipe");
+  m.set("/gestao/indicadores", "Gestão · Indicadores");
   m.set("/gestao/perfis", "Gestão · Perfis comportamentais");
   m.set("/gestao/ferias", "Gestão · Férias");
   m.set("/gestao/folgas", "Gestão · Folgas");

@@ -1,18 +1,13 @@
 import Link from "@/components/shared/link";
-import { BarChart3, Brain, CalendarCheck, CalendarOff, Network, Palmtree, Workflow } from "lucide-react";
+import { BarChart3, CalendarCheck, CalendarOff, Network, Palmtree, Users, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Abas da área de Gestão: indicadores, perfis comportamentais e férias. */
-export function GestaoAbas({ ativa }: { ativa: "indicadores" | "processos" | "perfis" | "ferias" | "folgas" | "feriados" | "setores" }) {
+/** Abas da área de Gestão. A primeira é a Equipe (membros e perfis comportamentais). */
+export function GestaoAbas({ ativa }: { ativa: "equipe" | "indicadores" | "processos" | "ferias" | "folgas" | "feriados" | "setores" }) {
   const abas = [
-    { chave: "indicadores", href: "/gestao", label: "Indicadores", icone: BarChart3 },
+    { chave: "equipe", href: "/gestao/equipe", label: "Equipe", icone: Users },
+    { chave: "indicadores", href: "/gestao/indicadores", label: "Indicadores", icone: BarChart3 },
     { chave: "processos", href: "/gestao/processos", label: "Fluxos e processos", icone: Workflow },
-    {
-      chave: "perfis",
-      href: "/gestao/perfis",
-      label: "Perfis comportamentais",
-      icone: Brain,
-    },
     { chave: "ferias", href: "/gestao/ferias", label: "Férias", icone: Palmtree },
     { chave: "folgas", href: "/gestao/folgas", label: "Folgas", icone: CalendarOff },
     { chave: "feriados", href: "/gestao/feriados", label: "Escala de feriados", icone: CalendarCheck },

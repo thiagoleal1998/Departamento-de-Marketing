@@ -201,6 +201,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.92.0** | Gestão: nova primeira aba **Equipe**, com **Membros** (um cartão por pessoa) e **Perfis comportamentais** |
 | **1.91.2** | Tablet e celular: o letreiro da agenda não alarga mais a página |
 | **1.91.1** | Tablet: barra superior compacta (sem sobreposição de textos) |
 | **1.91.0** | Relatórios: a aba passa a se chamar **RD Station**, dividida em **Base de Leads** e **E-mails Enviados** |
