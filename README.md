@@ -203,6 +203,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.98.1** | Dashboard: a agenda de Jonas saiu do letreiro |
 | **1.98.0** | Perfil do membro abre em um **Resumo** (atividades, comportamento, ponto e como proceder), com as seções Indicadores de ponto e Perfil comportamental |
 | **1.97.0** | Gestão > Equipe: **perfil de cada membro** com os **indicadores de ponto** por período (migration 0103) |
 | **1.96.1** | Relatórios: removido o botão Atualizar da base de leads; os leads ativos seguem informados à mão |

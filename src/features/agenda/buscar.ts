@@ -118,7 +118,7 @@ const lerAgendaCache = unstable_cache(
   { revalidate: 1800 }
 );
 
-/** Eventos de hoje e de amanhã nas agendas configuradas (reuniões, Thiago, Jonas). */
+/** Eventos de hoje e de amanhã nas agendas configuradas (reuniões e Thiago). */
 export async function agendaHojeEAmanha(): Promise<ResultadoAgenda> {
   const hoje = dataSP(new Date());
   const amanha = somar(hoje, 1);

@@ -52,7 +52,7 @@ function Letreiro({ rotulo, dia, aviso }: { rotulo: string; dia: AgendaDoDia; av
   );
 }
 
-/** Dois letreiros compactos: compromissos de hoje e de amanhã (Reuniões LV, Thiago e Jonas). */
+/** Dois letreiros compactos: compromissos de hoje e de amanhã (Reuniões LV e Thiago). */
 export async function AgendaHoje() {
   const { dias, indisponiveis } = await agendaHojeEAmanha();
   const aviso = indisponiveis.length

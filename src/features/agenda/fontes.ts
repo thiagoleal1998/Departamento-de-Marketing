@@ -16,7 +16,6 @@ export interface FonteAgenda {
 export const FONTES_AGENDA: FonteAgenda[] = [
   { id: "reunioes", rotulo: "Reuniões LV", cor: "bg-emerald-500", email: "reunioeslitoralverdeviagens@gmail.com", envSecreto: "AGENDA_ICS_REUNIOES" },
   { id: "thiago", rotulo: "Thiago", cor: "bg-sky-500", email: "thiago.leallv@gmail.com", envSecreto: "AGENDA_ICS_THIAGO" },
-  { id: "jonas", rotulo: "Jonas", cor: "bg-violet-500", email: "jonas.almeida@litoralverde.com.br", envSecreto: "AGENDA_ICS_JONAS" },
 ];
 
 export function urlIcs(f: FonteAgenda): string {
