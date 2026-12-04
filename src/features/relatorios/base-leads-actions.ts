@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
+import { contagensDeSegmentacoesRD, type SegmentacaoRD } from "@/lib/rd";
 
 type Resultado = { ok?: boolean; erro?: string };
 
@@ -48,4 +49,21 @@ export async function salvarPosicaoDaBase(dados: FormData): Promise<Resultado> {
   if (error) return { erro: falha(error.code) };
   revalidatePath("/relatorios");
   return { ok: true };
+}
+
+/** Consulta no RD as segmentações e suas contagens. Só mostra; nada é gravado. */
+export async function consultarSegmentacoesRD(): Promise<{ itens?: SegmentacaoRD[]; erro?: string }> {
+  const supabase = await criarClienteServidor();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erro: "Sessão expirada. Entre novamente." };
+  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  const papel = (data as { role: string } | null)?.role;
+  if (papel !== "gerente" && papel !== "lider") return { erro: "Só a liderança acessa os dados do RD Station." };
+  try {
+    return { itens: await contagensDeSegmentacoesRD() };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "Não foi possível consultar o RD Station." };
+  }
 }

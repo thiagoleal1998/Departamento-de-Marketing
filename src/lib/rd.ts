@@ -135,3 +135,42 @@ export async function buscarAutomacaoRD(de: string, ate: string): Promise<{ desc
     { descadastros: 0, spam: 0, rejeitados: 0 }
   );
 }
+
+export interface SegmentacaoRD {
+  id: string;
+  nome: string;
+  /** Contatos na segmentação, pelo cabeçalho de paginação; nulo se o RD não informar. */
+  total: number | null;
+}
+
+/**
+ * Segmentações e quantos contatos cada uma tem. A documentação do RD só garante a paginação de forma geral, então
+ * pode vir sem a contagem. Pede um contato por segmentação e descarta o corpo da resposta (dados pessoais).
+ */
+export async function contagensDeSegmentacoesRD(max = 12): Promise<SegmentacaoRD[]> {
+  const token = await tokenValido();
+  if (!token) throw new Error("O RD Station ainda não está conectado.");
+  const pedir = (caminho: string) => fetch(`${RD_API}${caminho}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+
+  const lista = await pedir("/platform/segmentations?page=1&page_size=125");
+  if (lista.status === 429) throw new Error("O RD Station limitou as consultas por agora. Tente de novo mais tarde.");
+  if (lista.status === 401 || lista.status === 403) throw new Error("O RD Station negou o acesso às segmentações (permissões do aplicativo conectado).");
+  type Seg = { id?: number | string; name?: string };
+  const corpo = lista.ok ? ((await lista.json()) as { segmentations?: Seg[] } | Seg[]) : null;
+  const achadas = (Array.isArray(corpo) ? corpo : corpo?.segmentations ?? []).filter((s) => s.id !== undefined);
+  // Sem a lista, tenta a segmentação padrão "Todos os contatos" (id 1).
+  const todas = achadas.length ? achadas : [{ id: 1, name: "Todos os contatos da base de Leads" }];
+  const relevancia = (s: Seg) => (/ativ/i.test(s.name ?? "") ? 0 : /todos/i.test(s.name ?? "") ? 1 : 2);
+  const escolhidas = [...todas].sort((a, b) => relevancia(a) - relevancia(b)).slice(0, max);
+
+  const saida: SegmentacaoRD[] = [];
+  for (const s of escolhidas) {
+    const r = await pedir(`/platform/segmentations/${encodeURIComponent(String(s.id))}/contacts?page=1&page_size=1`);
+    await r.body?.cancel();
+    if (r.status === 429) break;
+    const bruto = r.ok ? r.headers.get("pagination-total-rows") : null;
+    if (r.ok && bruto === null) console.log("[rd segmentações] cabeçalhos recebidos:", Array.from(r.headers.keys()).join(", "));
+    saida.push({ id: String(s.id), nome: s.name ?? `Segmentação ${s.id}`, total: bruto && /^\d+$/.test(bruto) ? Number(bruto) : null });
+  }
+  return saida;
+}

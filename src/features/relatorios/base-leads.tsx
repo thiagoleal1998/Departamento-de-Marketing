@@ -5,6 +5,7 @@ import { cn, formatarDataHora } from "@/lib/utils";
 import { GraficoColunas, Indicador } from "./graficos";
 import { AtualizarAtivos, EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
 import { diasEntre } from "./projecao";
+import { AtualizarBase } from "./atualizar-base";
 import { leadsDaPlanilha } from "./leads-planilha";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -87,15 +88,17 @@ export async function BaseDeLeads() {
 
   return (
     <section className="space-y-3">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Users className="size-4 text-primary" /> Tamanho da base e franquia
         </h2>
+        <span className="ml-auto" />
         {posicao ? (
           <p className="text-xs text-muted-foreground">
             {dados ? "Total lido da planilha agora" : `Total informado em ${dataBr(posicao.referencia)}`} · ativos informados em {dataBr(posicao.referencia)}
           </p>
         ) : null}
+        <AtualizarBase hoje={hoje} total={total} atual={posicao} />
       </header>
 
       {posicao ? (
