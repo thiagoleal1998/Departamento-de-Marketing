@@ -156,14 +156,6 @@ export default async function ComercialPage({
   const CONFERENCIA = "Conferência com as LPs";
   const CORRIDAS = "Corrida de vendas";
   const EXCLUSIVAS = "Condições exclusivas";
-  const abas = secoes.length > 0 ? [ATIVOS, ...secoes, CORRIDAS, EXCLUSIVAS, SAZONAL, CONFERENCIA] : [];
-  const primeiraComAlteracao = linhas.find((l) => recente.has(l.chave))?.secao;
-  const ativa = abas.includes(abaRaw ?? "")
-    ? (abaRaw as string)
-    : alterados === "1" && primeiraComAlteracao
-      ? primeiraComAlteracao
-      : abas[0];
-
   const complexos = achaComplexos(linhas);
   const emitidos = new Set<string>();
   const todos: ProdutoView[] = [];
@@ -245,6 +237,19 @@ export default async function ComercialPage({
       conferencia: conferir(secao, nome, campos, lps),
     });
   }
+
+  // Sub-abas de "Condições LPs": produtos ativos, as abas da planilha (e as que só existem no cadastro de LPs) e a conferência.
+  const ORDEM_SECOES = ["NACIONAL ATIVAS", "HOTÉIS EXCLUSIVOS", "INTERNACIONAL ATIVAS", "INTERNACIONAL INATIVAS", "NACIONAL INATIVAS"];
+  const posicao = (s: string) => (ORDEM_SECOES.indexOf(s.toUpperCase().trim()) + 1 || ORDEM_SECOES.length + 1);
+  const subAbas = [ATIVOS, ...Array.from(new Set([...secoes, ...todos.map((p) => p.secao)])).sort((a, b) => posicao(a) - posicao(b)), CONFERENCIA];
+  const abas = secoes.length > 0 ? [...subAbas, CORRIDAS, EXCLUSIVAS, SAZONAL] : [];
+  const primeiraComAlteracao = linhas.find((l) => recente.has(l.chave))?.secao;
+  const ativa = abas.includes(abaRaw ?? "")
+    ? (abaRaw as string)
+    : alterados === "1" && primeiraComAlteracao
+      ? primeiraComAlteracao
+      : abas[0];
+  const emLps = subAbas.includes(ativa);
 
   // "Produtos ativos": um card por produto (o mesmo hotel pode repetir ou estar em mais de uma aba).
   const ativosUnicos = mesclarDuplicados(todos.filter((p) => p.conferencia.situacao === "ativa"));
@@ -380,41 +385,46 @@ export default async function ComercialPage({
         <>
           <BuscaGeral itens={itensBusca} />
           <nav aria-label="Abas" className="flex flex-wrap gap-1 border-b">
-            {abas.map((s) => (
+            {[
+              { nome: "Condições LPs", destino: ATIVOS, marcada: emLps, novos: totalAlterados },
+              { nome: CORRIDAS, destino: CORRIDAS, marcada: ativa === CORRIDAS, novos: 0 },
+              { nome: EXCLUSIVAS, destino: EXCLUSIVAS, marcada: ativa === EXCLUSIVAS, novos: 0 },
+              { nome: SAZONAL, destino: SAZONAL, marcada: ativa === SAZONAL, novos: totalSazAtualizados },
+            ].map((a) => (
               <Link
-                key={s}
-                href={`/comercial?aba=${encodeURIComponent(s)}`}
+                key={a.nome}
+                href={`/comercial?aba=${encodeURIComponent(a.destino)}`}
+                aria-current={a.marcada ? "page" : undefined}
                 className={cn(
-                  "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
-                  s === ativa
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
+                  "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors",
+                  a.marcada ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
-                {s}
-                {s === ATIVOS ? (
-                  <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                    {ativosReais}
-                  </span>
-                ) : null}
-                {s === SAZONAL && totalSazAtualizados > 0 ? (
-                  <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                    {totalSazAtualizados}
-                  </span>
-                ) : null}
-                {s === CONFERENCIA && divergentes > 0 ? (
-                  <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                    {divergentes}
-                  </span>
-                ) : null}
-                {alteradosPorSecao.get(s) ? (
-                  <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                    {alteradosPorSecao.get(s)}
-                  </span>
-                ) : null}
+                {a.nome}
+                {a.novos > 0 ? <span className="rounded-full bg-amber-400 text-amber-950 px-1.5 py-0.5 text-[11px] font-semibold">{a.novos}</span> : null}
               </Link>
             ))}
           </nav>
+          {emLps ? (
+            <nav aria-label="Condições LPs" className="flex flex-wrap gap-1.5">
+              {subAbas.map((s) => (
+                <Link
+                  key={s}
+                  href={`/comercial?aba=${encodeURIComponent(s)}`}
+                  aria-current={s === ativa ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    s === ativa ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  {s === ATIVOS || s === CONFERENCIA ? s : s.charAt(0) + s.slice(1).toLocaleLowerCase("pt-BR")}
+                  {s === ATIVOS ? <span className="rounded-full bg-emerald-500 text-white px-1.5 py-0.5 text-[11px] font-semibold">{ativosReais}</span> : null}
+                  {s === CONFERENCIA && divergentes > 0 ? <span className="rounded-full bg-red-500 text-white px-1.5 py-0.5 text-[11px] font-semibold">{divergentes}</span> : null}
+                  {alteradosPorSecao.get(s) ? <span className="rounded-full bg-amber-400 text-amber-950 px-1.5 py-0.5 text-[11px] font-semibold">{alteradosPorSecao.get(s)}</span> : null}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
           {ativa === SAZONAL ? (
             semTabelaSazonal ? (
               <EmptyState

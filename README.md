@@ -206,6 +206,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.102.0** | Comercial reorganizado em **Condições LPs**, Corrida de Vendas, Condições Exclusivas e Períodos Sazonais, com sub-abas em Condições LPs |
 | **1.101.0** | Comercial > Corrida de vendas: cada corrida marcada como **ativa**, programada ou encerrada, com filtros |
 | **1.100.0** | **Corridas de vendas** em andamento e futuras no painel inicial, com começo e fim marcados nos calendários |
 | **1.99.0** | Comercial: abas **Corrida de vendas** e **Condições exclusivas** (planilha própria) e botão **Encerrar campanha** nos períodos sazonais (migration 0104) |
