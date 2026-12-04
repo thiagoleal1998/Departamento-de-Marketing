@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExternalLink, Search, Trophy } from "lucide-react";
 import { situacaoCondicao, type GrupoCondicao, type ItemCondicao, type SituacaoCondicao } from "./condicoes-leitura";
+import { situacaoCorrida, type SituacaoCorrida } from "./corridas";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -15,11 +16,20 @@ const SELO: Record<SituacaoCondicao, string> = {
 
 const norma = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
-function CardCondicao({ item }: { item: ItemCondicao }) {
+const CORRIDA: Record<SituacaoCorrida, { rotulo: string; chip: string; selo: string; borda: string }> = {
+  ativa: { rotulo: "Ativa", chip: "Ativas", selo: "bg-emerald-600 text-white", borda: "border-emerald-500 ring-1 ring-emerald-500/40" },
+  programada: { rotulo: "Ainda vai começar", chip: "Programadas", selo: "bg-sky-600 text-white", borda: "border-sky-400" },
+  sem_periodo: { rotulo: "Sem período definido", chip: "Sem período", selo: "bg-muted text-muted-foreground", borda: "" },
+  encerrada: { rotulo: "Encerrada", chip: "Encerradas", selo: "bg-slate-500 text-white", borda: "bg-muted/40" },
+};
+const ORDEM_CORRIDA: SituacaoCorrida[] = ["ativa", "programada", "sem_periodo", "encerrada"];
+
+function CardCondicao({ item, corrida }: { item: ItemCondicao; corrida: SituacaoCorrida | null }) {
   const situacao = item.status ? situacaoCondicao(item.status) : null;
   return (
-    <article className={cn("flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm", situacao === "finalizada" && "opacity-70")}>
+    <article className={cn("flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm", situacao === "finalizada" && "opacity-70", corrida && CORRIDA[corrida].borda)}>
       <div className="space-y-1.5">
+        {corrida ? <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide", CORRIDA[corrida].selo)}>{CORRIDA[corrida].rotulo}</span> : null}
         <h3 className="break-words text-base font-semibold leading-tight">{item.nome}</h3>
         {situacao ? <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset", SELO[situacao])}>{item.status}</span> : null}
       </div>
@@ -41,7 +51,15 @@ function CardCondicao({ item }: { item: ItemCondicao }) {
 }
 
 /** Abas "Corrida de vendas" e "Condições exclusivas": cartões por grupo da planilha, com busca. */
-export function CondicoesPainel({ grupos, url, lidoEm, vazio }: { grupos: GrupoCondicao[]; url: string | null; lidoEm: string; vazio: string }) {
+export function CondicoesPainel({ grupos, url, lidoEm, vazio, hoje }: { grupos: GrupoCondicao[]; url: string | null; lidoEm: string; vazio: string; hoje?: string }) {
+  // Com "hoje" (aba de corridas), cada item é classificado pelo período de vendas.
+  const [filtro, setFiltro] = useState<SituacaoCorrida | "todas">("todas");
+  const corridaDe = (i: ItemCondicao) => (hoje ? situacaoCorrida(i.campos, hoje) : null);
+  const ordem = (i: ItemCondicao) => {
+    const c = corridaDe(i);
+    return c ? ORDEM_CORRIDA.indexOf(c) : Number(situacaoCondicao(i.status) === "finalizada");
+  };
+  const todosItens = grupos.flatMap((g) => g.itens);
   const [busca, setBusca] = useState("");
   const [grupo, setGrupo] = useState("todos");
   const comItens = grupos.filter((g) => g.itens.length > 0);
@@ -52,8 +70,9 @@ export function CondicoesPainel({ grupos, url, lidoEm, vazio }: { grupos: GrupoC
       ...g,
       itens: g.itens
         .filter((i) => !termo || norma([i.nome, i.status, ...i.campos.map((c) => c.valor)].join(" ")).includes(termo))
-        // Finalizadas vão para o fim.
-        .sort((a, b) => Number(situacaoCondicao(a.status) === "finalizada") - Number(situacaoCondicao(b.status) === "finalizada")),
+        .filter((i) => !hoje || filtro === "todas" || corridaDe(i) === filtro)
+        // Ativas primeiro; encerradas e finalizadas no fim.
+        .sort((a, b) => ordem(a) - ordem(b)),
     }))
     .filter((g) => g.itens.length > 0);
 
@@ -86,6 +105,24 @@ export function CondicoesPainel({ grupos, url, lidoEm, vazio }: { grupos: GrupoC
         </div>
       ) : null}
 
+      {hoje && todosItens.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setFiltro("todas")} className={chip(filtro === "todas")}>
+            Todas <span className="text-muted-foreground">{todosItens.length}</span>
+          </button>
+          {ORDEM_CORRIDA.map((s) => {
+            const n = todosItens.filter((i) => corridaDe(i) === s).length;
+            // Ativas e encerradas aparecem sempre, mesmo zeradas.
+            return n > 0 || s === "ativa" || s === "encerrada" ? (
+              <button key={s} type="button" onClick={() => setFiltro(s)} className={chip(filtro === s)}>
+                <span className={cn("size-2 rounded-full", s === "sem_periodo" ? "bg-muted-foreground/50" : CORRIDA[s].selo)} />
+                {CORRIDA[s].chip} <span className="text-muted-foreground">{n}</span>
+              </button>
+            ) : null;
+          })}
+        </div>
+      ) : null}
+
       {comItens.length > 0 ? (
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
@@ -101,7 +138,7 @@ export function CondicoesPainel({ grupos, url, lidoEm, vazio }: { grupos: GrupoC
             {comItens.length > 1 ? <h2 className="text-lg font-semibold">{g.nome}</h2> : null}
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {g.itens.map((i, k) => (
-                <CardCondicao key={`${i.nome}-${k}`} item={i} />
+                <CardCondicao key={`${i.nome}-${k}`} item={i} corrida={corridaDe(i)} />
               ))}
             </div>
           </section>

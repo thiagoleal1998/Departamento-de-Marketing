@@ -17,6 +17,7 @@ import { BuscaGeral, type ItemBusca } from "@/features/comercial/busca-geral";
 import { sincronizarPeriodo } from "@/features/comercial/sazonal";
 import { buscarCondicoes, condicoesPlanilhaUrl } from "@/features/comercial/condicoes";
 import { CondicoesPainel } from "@/features/comercial/condicoes-painel";
+import { hojeSP } from "@/features/divulgacao/tipos";
 import {
   PERIODOS_SAZONAIS,
   hotelCombina,
@@ -428,6 +429,7 @@ export default async function ComercialPage({
             condicoes.dados ? (
               <CondicoesPainel
                 key={ativa}
+                hoje={ativa === CORRIDAS ? hojeSP() : undefined}
                 grupos={ativa === CORRIDAS ? condicoes.dados.corridas : condicoes.dados.exclusivas}
                 url={condicoesPlanilhaUrl()}
                 lidoEm={quando(condicoes.dados.lidoEm)}

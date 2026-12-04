@@ -47,6 +47,17 @@ export function lerPeriodo(texto: string, hoje: string): { inicio: string | null
   return inicio && inicio <= fim ? { inicio, fim } : null;
 }
 
+export type SituacaoCorrida = "ativa" | "programada" | "encerrada" | "sem_periodo";
+
+/** Ativa, programada ou encerrada, pelo período de vendas; vencedor preenchido sem período = encerrada. */
+export function situacaoCorrida(campos: { rotulo: string; valor: string }[], hoje: string): SituacaoCorrida {
+  const campo = (r: string) => campos.filter((c) => c.rotulo.startsWith(r)).map((c) => c.valor.replace(/\n/g, " ")).join(" ");
+  const p = lerPeriodo(campo("Período de vendas"), hoje);
+  if (!p) return campo("Vencedor") ? "encerrada" : "sem_periodo";
+  if (p.fim < hoje) return "encerrada";
+  return p.inicio && p.inicio > hoje ? "programada" : "ativa";
+}
+
 /** Corridas em andamento ou futuras; as de período ilegível voltam à parte. */
 export function corridasVigentes(grupos: GrupoCondicao[], hoje: string): { corridas: Corrida[]; semPeriodo: string[] } {
   const corridas: Corrida[] = [];
