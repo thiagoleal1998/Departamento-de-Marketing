@@ -1,4 +1,5 @@
-import { ArrowRight, Gift, Trophy } from "lucide-react";
+import { ArrowRight, Gift, Megaphone, Trophy } from "lucide-react";
+import { criarClienteServidor } from "@/lib/supabase/server";
 import Link from "@/components/shared/link";
 import { buscarCondicoes } from "@/features/comercial/condicoes";
 import { LINK_CORRIDAS, corridasVigentes, type Corrida } from "@/features/comercial/corridas";
@@ -19,9 +20,21 @@ function prazo(c: Corrida, hoje: string): { texto: string; classe: string } {
   return { texto, classe: n <= 7 ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900" };
 }
 
+/** Ganhadores que ainda faltam divulgar (card aberto). Sem a migration 0105, nada. */
+async function faltamDivulgar(): Promise<{ id: string; hotel: string }[]> {
+  const supabase = await criarClienteServidor();
+  const { data } = await supabase.from("comercial_corridas_avisos").select("hotel, tarefa_id").not("tarefa_id", "is", null).order("fim", { ascending: false }).limit(50);
+  const avisos = (data as { hotel: string; tarefa_id: string }[] | null) ?? [];
+  if (avisos.length === 0) return [];
+  // A RLS das tarefas decide quem vê cada card.
+  const { data: tarefas } = await supabase.from("tarefas").select("id").in("id", avisos.map((a) => a.tarefa_id)).not("status", "in", "(concluida,cancelada)");
+  const abertas = new Set(((tarefas as { id: string }[] | null) ?? []).map((t) => t.id));
+  return avisos.filter((a) => abertas.has(a.tarefa_id)).map((a) => ({ id: a.tarefa_id, hotel: a.hotel }));
+}
+
 /** Painel inicial: corridas de vendas em período de vendas ou que ainda vão começar. */
 export async function CorridasDeVendas() {
-  const { dados, erro } = await buscarCondicoes();
+  const [{ dados, erro }, pendentes] = await Promise.all([buscarCondicoes(), faltamDivulgar()]);
   const hoje = hojeSP();
   const { corridas, semPeriodo } = corridasVigentes(dados?.corridas ?? [], hoje);
 
@@ -36,6 +49,23 @@ export async function CorridasDeVendas() {
           Ver todas <ArrowRight className="size-3" />
         </Link>
       </div>
+
+      {pendentes.length > 0 ? (
+        <div className="space-y-1 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="flex items-center gap-2 font-semibold">
+            <Megaphone className="size-4" /> Falta divulgar o ganhador
+          </p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {pendentes.map((p) => (
+              <li key={p.id}>
+                <Link href={`/operacional?tarefa=${p.id}`} className="font-medium underline">
+                  {p.hotel}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {erro ? (
         <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{erro}</p>

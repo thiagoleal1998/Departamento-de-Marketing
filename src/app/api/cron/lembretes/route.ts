@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { servicoDisponivel } from "@/lib/supabase/admin";
 import { executarLembretes } from "@/features/lembretes/executar";
+import { avisarCorridasEncerradas } from "@/features/comercial/corridas-ganhador";
 import { gerarRecorrentes } from "@/features/operacional/recorrencia-servidor";
 
 export const maxDuration = 60;
@@ -17,5 +18,9 @@ export async function GET(req: NextRequest) {
   }
   // Primeiro os cards recorrentes do dia, para já entrarem nos lembretes.
   const recorrentes = await gerarRecorrentes().catch(() => 0);
-  return NextResponse.json({ recorrentes, ...(await executarLembretes()) });
+  const corridas = await avisarCorridasEncerradas().catch((e) => {
+    console.error("[corrida encerrada]", e);
+    return 0;
+  });
+  return NextResponse.json({ recorrentes, corridas, ...(await executarLembretes()) });
 }

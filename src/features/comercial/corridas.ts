@@ -5,6 +5,7 @@ export interface Corrida {
   hotel: string;
   condicao: string;
   premio: string;
+  vencedor: string;
   vendas: string;
   hospedagem: string;
   /** aaaa-mm-dd; sem data inicial quando a planilha diz só "até …". */
@@ -71,9 +72,20 @@ export function corridasVigentes(grupos: GrupoCondicao[], hoje: string): { corri
       continue;
     }
     if (periodo.fim < hoje) continue;
-    corridas.push({ hotel: i.nome, condicao: campo("Condição"), premio: campo("Prêmio"), vendas, hospedagem: campo("Período de hospedagem"), ...periodo });
+    corridas.push({ hotel: i.nome, condicao: campo("Condição"), premio: campo("Prêmio"), vencedor: campo("Vencedor"), vendas, hospedagem: campo("Período de hospedagem"), ...periodo });
   }
   // Primeiro as em andamento (a que acaba antes na frente), depois as futuras.
   const ordem = (c: Corrida) => (c.inicio && c.inicio > hoje ? `1${c.inicio}` : `0${c.fim}`);
   return { corridas: corridas.sort((a, b) => ordem(a).localeCompare(ordem(b))), semPeriodo };
+}
+
+/** Corridas cujo período de vendas terminou antes de hoje, a partir de uma data. */
+export function corridasEncerradas(grupos: GrupoCondicao[], hoje: string, desde: string): Corrida[] {
+  return grupos.flatMap((g) => g.itens).flatMap((i) => {
+    const campo = (r: string) => i.campos.filter((c) => c.rotulo.startsWith(r)).map((c) => c.valor.replace(/\n/g, " ")).join(" ");
+    const vendas = campo("Período de vendas");
+    const p = lerPeriodo(vendas, hoje);
+    if (!p || p.fim >= hoje || p.fim < desde) return [];
+    return [{ hotel: i.nome, condicao: campo("Condição"), premio: campo("Prêmio"), vencedor: campo("Vencedor"), vendas, hospedagem: campo("Período de hospedagem"), ...p }];
+  });
 }
