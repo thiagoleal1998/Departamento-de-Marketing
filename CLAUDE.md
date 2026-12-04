@@ -95,6 +95,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 | 0088 | `profiles.whatsapp`, opcional, somente dígitos (10 a 15) |
 | 0089 | `escala_feriados.modalidade` (`presencial`/`home_office`, padrão presencial) |
 | 0091 | `folgas.retorno` (date): dia em que a pessoa volta |
+| 0102 | `tarefa_recorrencias`, `tarefas.recorrencia_id`/`recorrencia_data` (tarefas recorrentes) |
 | 0101 | `rd_mensal_api`, `rd_meta` (histórico mensal do RD e meta de ativos) |
 | 0100 | `rd_leads_mensais`, `rd_base_posicoes` (base de leads, com os valores informados em 03/12/2026) |
 | 0099 | `tarefas.colaboradores` (uuid[]) e políticas de leitura/edição para todos os colaboradores |
@@ -229,6 +230,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 - **Solicitante** inclui as reuniões (de vendas, de Marketing, V4, MKT <> Grupos/Inter/COM) no topo da lista; elas formam a área "Reuniões" nos relatórios.
 - Campos de data usam sempre `InputData` / `SeletorData` (calendário do painel), nunca `<input type="date">`.
 
+- **Recorrência** (v1.93.0, migration 0102, `recorrencia*.ts(x)`): lista explícita de datas (até 60; a repetição só preenche a lista), cada uma é o **prazo** de um card criado `antecedencia` dias antes. Gera no cron de lembretes e ao abrir `/operacional`; índice único (série, data) + `geradas` impedem duplicar ou recriar card excluído. Os novos copiam o **card de origem** (`recorrencia_data` nula) como está salvo, ou `modelo` se ele sumiu. Só liderança ou responsável define; parar não apaga cards. A tabela só é acessada pelo servidor.
 - **Vários colaboradores** (v1.86.0, migration 0099): `tarefas.colaboradores` (uuid[]) guarda todos e `colaborador_id` repete o primeiro. Ler sempre com `colaboradoresDe()` (`colaboradores.ts`) e gravar as duas colunas (`gravarColaboradores`). RLS de leitura/edição inclui `auth.uid() = any(colaboradores)`. Sem a 0099 grava só o primeiro e avisa. Máximo 10; o responsável não entra na lista.
 - **Comentários** (v1.81.0): ficam em `tarefa_historico` (`campo = "comentario"`, texto em `detalhe`, até 2000), sem migration nova (usa a 0087). `comentarTarefa` confere o acesso pela RLS, grava com a chave de serviço e avisa responsável e colaborador (sino e push). Só o autor edita (v1.82.0, `editarComentario`; a hora da edição fica em `para`, sem guardar o texto anterior e sem novo aviso); não há exclusão. É diferente da “Conversa sobre este card”, que vai para o chat. Consultas ao histórico para relatórios devem filtrar por `campo`.
 - **Suspenso e Cancelado** (v1.80.0, migration 0097): motivo obrigatório (validado em `moverTarefa`, `salvarTarefa` e no quadro por `DialogoParada`), gravado em `tarefas.status_motivo` e na linha do tempo; prova opcional vai para os anexos do card (“Prova - <status> - arquivo”). Não contam como pendentes nem atrasadas: para filtrar tarefas em aberto no banco, use `STATUS_ATIVOS`, nunca `neq("status","concluida")`. A ata não reativa card parado ao concluir a reunião. Card novo não nasce parado.

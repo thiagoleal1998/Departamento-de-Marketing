@@ -2,7 +2,7 @@
 
 import { textoPlano } from "@/lib/texto-plano";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, Link2, Plus, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, Link2, Plus, Search, Repeat } from "lucide-react";
 import { KanbanSquare } from "lucide-react";
 import { moverTarefa, posicionarTarefa } from "./actions";
 import { TarefaDetalhe } from "./tarefa-detalhe";
@@ -32,6 +32,8 @@ export interface TarefaView {
   responsaveis_notion: string | null;
   colaboradores: string[];
   colaboradores_nomes: string[];
+  /** Faz parte de uma série recorrente. */
+  recorrente?: boolean;
   /** Destino ao clicar em "abrir origem" (chamado/projeto). */
   origemHref: string | null;
   origemLabel: string | null;
@@ -419,6 +421,7 @@ export function KanbanTarefas({
                         ) : null}
                         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span className="truncate">
+                            {t.recorrente ? <Repeat className="mr-1 inline size-3" aria-label="Tarefa recorrente" /> : null}
                             {t.responsavel_nome ?? "Sem responsável"}
                             {t.colaboradores_nomes.length > 0 ? ` + ${t.colaboradores_nomes.map((n) => n.split(" ")[0]).join(", ")}` : ""}
                           </span>

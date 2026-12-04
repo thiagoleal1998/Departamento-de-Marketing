@@ -118,6 +118,9 @@ export interface Tarefa {
   colaborador_id?: string | null;
   /** Todos os colaboradores (migration 0099); `colaborador_id` repete o primeiro. */
   colaboradores?: string[] | null;
+  /** Série recorrente (migration 0102). */
+  recorrencia_id?: string | null;
+  recorrencia_data?: string | null;
   /** URL do nosso site (o `link` é a URL de referência). */
   link_site?: string | null;
   /** Quem pediu a tarefa, escolhido na lista do organograma (migration 0086). */

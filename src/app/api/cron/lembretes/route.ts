@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { servicoDisponivel } from "@/lib/supabase/admin";
 import { executarLembretes } from "@/features/lembretes/executar";
+import { gerarRecorrentes } from "@/features/operacional/recorrencia-servidor";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -14,5 +15,7 @@ export async function GET(req: NextRequest) {
   if (!servicoDisponivel()) {
     return NextResponse.json({ erro: "serviço indisponível" }, { status: 503 });
   }
-  return NextResponse.json(await executarLembretes());
+  // Primeiro os cards recorrentes do dia, para já entrarem nos lembretes.
+  const recorrentes = await gerarRecorrentes().catch(() => 0);
+  return NextResponse.json({ recorrentes, ...(await executarLembretes()) });
 }

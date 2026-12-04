@@ -14,6 +14,7 @@ import { unidadesDe } from "@/lib/pastas";
 import { codigoTarefa } from "@/lib/codigo-tarefa";
 import { normalizarLembretes } from "@/lib/lembretes";
 import type { Tarefa } from "@/types/database";
+import { gerarRecorrentes } from "@/features/operacional/recorrencia-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function OperacionalPage({
   const usuario = await exigirUsuario();
   const lideranca = usuario.role === "gerente" || usuario.role === "lider";
   const supabase = await criarClienteServidor();
+  // Cards recorrentes cuja data chegou aparecem já nesta abertura (o agendador diário também cria).
+  await gerarRecorrentes().catch((e) => console.error("[recorrência]", e instanceof Error ? e.message : e));
 
   const [{ data: tarefasData }, perfis] = await Promise.all([
     supabase.from("tarefas").select("*").order("ordem", { ascending: true }),
@@ -97,6 +100,7 @@ export default async function OperacionalPage({
       conteudo: t.conteudo ?? null,
       pasta_raiz: t.pasta_raiz ?? null,
       pasta_caminho: t.pasta_caminho ?? null,
+      recorrente: !!t.recorrencia_id,
       podeExcluir: lideranca || t.responsavel_id === usuario.id,
       origemHref,
       origemLabel,

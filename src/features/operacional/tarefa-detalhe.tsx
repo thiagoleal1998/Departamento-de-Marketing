@@ -28,6 +28,7 @@ import { diaBrasilia } from "@/lib/utils";
 import { InputData } from "@/components/ui/input-data";
 import { SelectSolicitante } from "./select-solicitante";
 import { LinhaDoTempoTarefa } from "./linha-do-tempo-tarefa";
+import { RecorrenciaDoCard } from "./recorrencia-do-card";
 import { MOTIVOS_PRAZO } from "./historico-tipos";
 
 const ORDEM_STATUS: TarefaStatus[] = [
@@ -423,6 +424,8 @@ export function TarefaDetalhe({
 
           {/* Corpo do card */}
           <ConteudoCard valor={conteudo} onChange={setConteudo} />
+
+          <RecorrenciaDoCard tarefaId={tarefa.id} prazo={prazo} versao={versaoHist} />
 
           <AnexosTarefa key={versaoHist} tarefaId={tarefa.id} />
 

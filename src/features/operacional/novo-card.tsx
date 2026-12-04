@@ -16,6 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { InputData } from "@/components/ui/input-data";
 import { SelectSolicitante } from "./select-solicitante";
 import { validarCriacaoTarefa } from "./validacao-criacao";
+import { CampoRecorrencia } from "./campo-recorrencia";
+import { validarRecorrencia, type DadosRecorrencia } from "./recorrencia";
+import { hojeSP } from "@/features/divulgacao/tipos";
 
 /** Janela para criar um card no quadro de tarefas. */
 export function NovoCardDialogo({
@@ -50,6 +53,8 @@ export function NovoCardDialogo({
   const [solicitante, setSolicitante] = useState("");
   const [lembretes, setLembretes] = useState<number[]>([]);
   const [pasta, setPasta] = useState<{ raiz: RaizPasta; caminho: string }>({ raiz: "corporativo", caminho: "" });
+  const [recorrente, setRecorrente] = useState(false);
+  const [recorrencia, setRecorrencia] = useState<DadosRecorrencia>({ datas: [], antecedencia: 0 });
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, start] = useTransition();
 
@@ -69,6 +74,8 @@ export function NovoCardDialogo({
     setErro(null);
     const erroCampos = validarCriacaoTarefa({ responsavel_id: responsavel, solicitante, prazo, prioridade: prioridade ? Number(prioridade) : null });
     if (erroCampos) return setErro(erroCampos);
+    const erroRec = recorrente ? validarRecorrencia(recorrencia, hojeSP()) : null;
+    if (erroRec) return setErro(erroRec);
     start(async () => {
       const r = await criarTarefaCard({
         titulo,
@@ -85,8 +92,10 @@ export function NovoCardDialogo({
         lembretes,
         pasta_raiz: pasta.raiz,
         pasta_caminho: pasta.caminho,
+        recorrencia: recorrente ? recorrencia : null,
       });
       if (r.erro || !r.id) return setErro(r.erro ?? "Não foi possível criar o card.");
+      if (r.aviso) window.alert(r.aviso);
       aoCriar(r.id);
     });
   }
@@ -176,6 +185,14 @@ export function NovoCardDialogo({
         <div className="space-y-1.5">
           <Label htmlFor="nc-desc">Descrição</Label>
           <Textarea id="nc-desc" value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} maxLength={3000} />
+        </div>
+
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
+            Tarefa recorrente
+          </label>
+          {recorrente ? <CampoRecorrencia idBase="nc-rec" valor={recorrencia} onChange={setRecorrencia} prazo={prazo} /> : null}
         </div>
 
         {erro ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{erro}</p> : null}

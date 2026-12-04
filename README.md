@@ -128,6 +128,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0102 | `tarefa_recorrencias`, `tarefas.recorrencia_id` e `recorrencia_data` |
 | 0101 | `rd_mensal_api` (funil e automações por mês) e `rd_meta` (meta de ativos e projeção de referência) |
 | 0100 | `rd_leads_mensais` e `rd_base_posicoes` (base de leads do RD) com os números de set–nov/2026 |
 | 0099 | `tarefas.colaboradores` e acesso de todos os colaboradores ao card |
@@ -201,6 +202,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.93.0** | Tarefas **recorrentes**: escolha as datas (repetição ou avulsas) e a antecedência; os cards são criados sozinhos (migration 0102) |
 | **1.92.0** | Gestão: nova primeira aba **Equipe**, com **Membros** (um cartão por pessoa) e **Perfis comportamentais** |
 | **1.91.2** | Tablet e celular: o letreiro da agenda não alarga mais a página |
 | **1.91.1** | Tablet: barra superior compacta (sem sobreposição de textos) |

@@ -1,5 +1,9 @@
 "use server";
 
+import { validarRecorrencia, type DadosRecorrencia } from "./recorrencia";
+import { AVISO_0102 } from "./recorrencia-servidor";
+import { salvarRecorrencia } from "./recorrencia-actions";
+import { hojeSP } from "@/features/divulgacao/tipos";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
@@ -414,8 +418,12 @@ export async function excluirTarefa(tarefaId: string): Promise<{ ok?: boolean; e
 
   // A regra de acesso do banco não prevê exclusão; a permissão foi conferida acima.
   if (!servicoDisponivel()) return { erro: "Exclusão indisponível no momento." };
+  const { data: serie } = await criarClienteAdmin().from("tarefas").select("recorrencia_id, recorrencia_data").eq("id", tarefaId).maybeSingle();
+  const s = serie as { recorrencia_id: string | null; recorrencia_data: string | null } | null;
   const { error } = await criarClienteAdmin().from("tarefas").delete().eq("id", tarefaId);
   if (error) return { erro: "Não foi possível excluir a tarefa." };
+  // Origem de uma série que ainda não criou nenhum card: a série acaba junto.
+  if (s?.recorrencia_id && !s.recorrencia_data) await criarClienteAdmin().from("tarefa_recorrencias").update({ ativa: false }).eq("id", s.recorrencia_id).eq("geradas", "{}");
 
   await registrarAcao(user.id, "Excluiu a tarefa", (tarefa as { titulo?: string }).titulo ?? null, "/operacional");
   revalidatePath("/operacional");
@@ -438,13 +446,15 @@ export interface NovoCard {
   link_site?: string;
   lembretes?: number[];
   solicitante: string;
+  /** Datas em que novos cards iguais devem ser criados. */
+  recorrencia?: DadosRecorrencia | null;
 }
 
 /**
  * Cria um card no quadro. Liderança escolhe qualquer responsável; os demais criam cards para si mesmos
  * (o banco só deixa a liderança inserir tarefas, por isso a gravação usa a chave de serviço depois de checar quem é).
  */
-export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro?: string; id?: string }> {
+export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro?: string; id?: string; aviso?: string }> {
   const supabase = await criarClienteServidor();
   const {
     data: { user },
@@ -470,6 +480,12 @@ export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro
   const responsavel = lideranca ? d.responsavel_id || null : user.id;
 
   const admin = criarClienteAdmin();
+  // Confere antes de criar: sem a 0102 a recorrência se perderia em silêncio.
+  if (d.recorrencia) {
+    const erroRec = validarRecorrencia(d.recorrencia, hojeSP());
+    if (erroRec) return { erro: erroRec };
+    if ((await admin.from("tarefa_recorrencias").select("id").limit(1)).error) return { erro: AVISO_0102 };
+  }
   const { data: pessoa } = await admin.from("profiles").select("id").eq("id", responsavel).eq("ativo", true).maybeSingle();
   if (!pessoa) return { erro: "Selecione um responsável ativo para a tarefa." };
   const { data, error } = await admin
@@ -528,6 +544,8 @@ export async function criarTarefaCard(d: NovoCard): Promise<{ ok?: boolean; erro
   }
   await registrarAcao(user.id, "Criou a tarefa", titulo, "/operacional");
   await registrarEventosTarefa(id, user.id, [{ campo: "criada", para: titulo }]);
+  // Por último: os próximos cards copiam o card já completo.
+  const rec = d.recorrencia ? await salvarRecorrencia(id, d.recorrencia) : null;
   revalidatePath("/operacional");
-  return { ok: true, id };
+  return { ok: true, id, ...(rec?.erro ? { aviso: "O card foi criado, mas a recorrência não: " + rec.erro } : {}) };
 }
