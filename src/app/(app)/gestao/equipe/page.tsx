@@ -108,7 +108,7 @@ export default async function EquipePage() {
 
                     <div className="border-t pt-3 text-xs">
                       {perfil && fator ? (
-                        <Link href={`/gestao/perfis/${perfil.id}`} className="flex items-center justify-between gap-2 hover:underline">
+                        <Link href={`/gestao/equipe/${p.id}?aba=perfil`} className="flex items-center justify-between gap-2 hover:underline">
                           <span>
                             Perfil: <span className={cn("font-semibold", fator.texto)}>{fator.nome} ({perfil.perfil_primario})</span>
                           </span>

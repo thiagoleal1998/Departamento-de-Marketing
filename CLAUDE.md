@@ -167,6 +167,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 
 ### Gestão (`src/app/(app)/gestao/`)
 - Abas (`gestao-abas.tsx`): **Equipe** (primeira; `/gestao` redireciona para ela), Indicadores (`/gestao/indicadores`), Fluxos e processos, Férias, Folgas, Escala de feriados, Setores.
+- **Perfil do membro** (v1.98.0): `?aba=` resumo (padrão), `ponto`, `perfil` (`RelatorioDisc`, o mesmo de `/gestao/perfis/[id]`). O resumo usa regras fixas (`equipe/analise.ts`, limites em `LIMITES`, explicados na tela). **Não enviar ponto, atestado ou perfil comportamental para IA externa**; atestado não gera alerta; tom acolhedor.
 - **Ponto** (v1.97.0, migration 0103, `features/equipe/ponto.tsx`, `/gestao/equipe/[id]`): só pessoal de Marketing. Dados pessoais e o **repositório é público**: nunca pôr números de ponto, atestado ou saldo em código, migration ou documentação; cargas ficam em `supabase/private/` (ignorada pelo Git). RLS: gerente vê todos; líder, o próprio e o de colaboradores. Colaborador não vê.
 - **Equipe** (v1.92.0): seções `equipe-abas.tsx`: Membros (`/gestao/equipe`, um cartão por perfil ativo: cargo, contatos, ausência de hoje e perfil DISC) e Perfis comportamentais (continua em `/gestao/perfis`). Ordem por cargo em `features/equipe/hierarquia.ts` (a mesma dos contatos públicos).
 - **Indicadores** são dos **chamados** (Central de Solicitações) e a tela diz isso; o tempo médio de resolução usa a data real da conclusão (histórico) e informa quantos chamados entram.
