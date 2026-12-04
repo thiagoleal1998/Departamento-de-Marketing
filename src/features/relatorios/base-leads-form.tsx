@@ -51,7 +51,7 @@ const Campo = ({ rotulo, children }: { rotulo: string; children: React.ReactNode
 );
 
 /** Atualização dos números da base: fica recolhida até a liderança pedir. */
-export function EditarBaseLeads({ meses, hoje, atual }: { meses: { valor: string; rotulo: string }[]; hoje: string; atual: PosicaoAtual | null }) {
+export function EditarBaseLeads({ meses, hoje, atual, comMeses }: { meses: { valor: string; rotulo: string }[]; hoje: string; atual: PosicaoAtual | null; comMeses: boolean }) {
   const [aberto, setAberto] = useState(false);
   return (
     <div className="space-y-3">
@@ -60,23 +60,25 @@ export function EditarBaseLeads({ meses, hoje, atual }: { meses: { valor: string
       </Button>
       {aberto ? (
         <div className="grid gap-3 lg:grid-cols-2">
-          <Formulario titulo="Novos leads de um mês" acao={salvarLeadsDoMes}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo rotulo="Mês">
-                <Select name="mes" defaultValue={meses[1]?.valor ?? meses[0].valor} aria-label="Mês" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
-                  {meses.map((m) => (
-                    <option key={m.valor} value={m.valor}>
-                      {m.rotulo}
-                    </option>
-                  ))}
-                </Select>
-              </Campo>
-              <Campo rotulo="Novos leads">
-                <Input name="novos" inputMode="numeric" placeholder="Ex.: 9.911" required className="h-9" />
-              </Campo>
-            </div>
-            <p className="text-xs text-muted-foreground">Se o mês já tiver um número, ele é substituído.</p>
-          </Formulario>
+          {comMeses ? (
+            <Formulario titulo="Novos leads de um mês" acao={salvarLeadsDoMes}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo rotulo="Mês">
+                  <Select name="mes" defaultValue={meses[1]?.valor ?? meses[0].valor} aria-label="Mês" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+                    {meses.map((m) => (
+                      <option key={m.valor} value={m.valor}>
+                        {m.rotulo}
+                      </option>
+                    ))}
+                  </Select>
+                </Campo>
+                <Campo rotulo="Novos leads">
+                  <Input name="novos" inputMode="numeric" placeholder="Ex.: 9.911" required className="h-9" />
+                </Campo>
+              </div>
+              <p className="text-xs text-muted-foreground">Se o mês já tiver um número, ele é substituído.</p>
+            </Formulario>
+          ) : null}
           <Formulario titulo="Tamanho da base e franquia" acao={salvarPosicaoDaBase}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Campo rotulo="Data dos números">

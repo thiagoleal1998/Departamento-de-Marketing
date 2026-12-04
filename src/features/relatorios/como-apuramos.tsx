@@ -34,13 +34,13 @@ const TEXTOS: Record<Aba, Texto> = {
     titulo: "RD Station",
     fontes: [
       "API do RD Station Marketing (relatório de e-mails). Os números são buscados pelo botão de atualizar desta aba e guardados no painel, um registro por e-mail enviado. O RD informa dados até ontem e limita cerca de 60 consultas por hora.",
-      "Base de leads (novos cadastros por mês, total, ativos e franquia do plano): números informados pela liderança no botão “Atualizar números da base”, a partir do que o RD Station mostra. Não são lidos automaticamente.",
+      "Novos leads por mês e ano: tabela dinâmica da planilha de leads (contagem de contatos pelo mês da primeira conversão), lida a cada abertura da tela. Só a tabela é lida, nunca a lista com os dados das pessoas. Total, ativos e franquia do plano: informados pela liderança em “Atualizar números da base”.",
     ],
     calculos: [
       "Nos cartões, entregues é a média de mensagens entregues por e-mail com esse dado disponível. Abertura e clique são as médias simples das taxas individuais: aberturas únicas ou cliques únicos divididos pelos entregues de cada e-mail com dados e entregas acima de zero.",
       "Nas tabelas por público, período, regime e produto, a taxa de abertura é a soma das aberturas únicas dividida pela soma dos entregues; a de clique segue o mesmo cálculo com os cliques únicos.",
       "Base de leads: não ativos = total − ativos; uso da franquia = ativos ÷ limite do plano; folga = limite − ativos. “Perto do limite” a partir de 90%. A média usa os três meses mais recentes informados, e os dias de folga são folga ÷ (média ÷ 30).",
-      "Ano mês a mês: descadastros, spam e rejeitados = soma dos e-mails de campanha (guardados um a um) e dos e-mails de automação (somados por mês pela API do RD). Novos leads = o número informado; nos meses sem informação, o do funil do RD (marcado “funil”). O funil não é contado do mesmo jeito: em set–nov/2026 ficou de 10% a 49% acima do informado, por isso a variação entre um mês do funil e um informado não é calculada.",
+      "Ano mês a mês: descadastros, spam e rejeitados = soma dos e-mails de campanha (guardados um a um) e dos e-mails de automação (somados por mês pela API do RD). Novos leads = o da planilha; só se ela não puder ser lida valem o informado e o funil do RD (marcado “funil”).",
       "Meta: com duas posições da base a 25 dias ou mais, o ritmo é o crescimento real dos ativos (até uns quatro meses para trás); antes disso, é a média de novos leads menos descadastros e spam dos três últimos meses fechados. Previsão = posição atual + o que falta ÷ ritmo. A projeção de referência fica parada até alguém refazê-la.",
       "Cruzamento com a divulgação: o e-mail é ligado ao produto, ao período e ao regime divulgados no mesmo dia (usando a tabela de Divulgação).",
     ],

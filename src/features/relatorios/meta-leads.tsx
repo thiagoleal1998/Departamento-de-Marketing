@@ -4,6 +4,8 @@ import { dataBr, hojeSP } from "@/features/divulgacao/tipos";
 import { cn } from "@/lib/utils";
 import { Indicador } from "./graficos";
 import { EditarMeta } from "./base-leads-form";
+import { BuscarAnoRD } from "./rd-ano-botoes";
+import { leadsDaPlanilha } from "./leads-planilha";
 import { funilConfere, mesesDaMeta, quandoAtinge, ritmoAtual, type Posicao } from "./projecao";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -33,13 +35,15 @@ export async function MetaEHistorico() {
   const hoje = hojeSP();
   const ano = Number(hoje.slice(0, 4));
   const supabase = await criarClienteServidor();
-  const [metaR, posR, novosR, apiR, emailsR] = await Promise.all([
+  const [metaR, posR, novosR, apiR, emailsR, planilha] = await Promise.all([
     supabase.from("rd_meta").select("alvo_ativos, base_referencia, base_ativos, ritmo_mensal").eq("id", 1).maybeSingle(),
     supabase.from("rd_base_posicoes").select("referencia, ativos, limite_ativos, plano").order("referencia", { ascending: true }).limit(1000),
     supabase.from("rd_leads_mensais").select("mes, novos").order("mes", { ascending: true }).limit(120),
     supabase.from("rd_mensal_api").select("mes, funil_contatos, auto_descadastros, auto_spam, auto_rejeitados, completo").gte("mes", `${ano}-01-01`),
     supabase.from("rd_emails").select("enviado_em, descadastros, spam, rejeitados").gte("enviado_em", `${ano}-01-01T00:00:00-03:00`).order("enviado_em", { ascending: false }).limit(1000),
+    leadsDaPlanilha(),
   ]);
+  const daPlanilha = "dados" in planilha ? planilha.dados.porAno[ano] ?? null : null;
   // Sem a 0100 o bloco "Base de leads" já avisa.
   if (posR.error || novosR.error) return null;
   if (metaR.error || apiR.error) {
@@ -79,7 +83,9 @@ export async function MetaEHistorico() {
         : null;
     const informado = informados.get(mes);
     const doFunil = funil.get(mes);
-    return { mes, novos: informado ?? doFunil ?? null, peloFunil: informado === undefined && doFunil !== undefined, saidas, completo: !!a?.completo };
+    // A planilha é a fonte dos novos leads; sem ela, o informado e depois o funil.
+    const novos = daPlanilha ? daPlanilha[Number(mes.slice(5)) - 1] : informado ?? doFunil ?? null;
+    return { mes, novos, peloFunil: !daPlanilha && informado === undefined && doFunil !== undefined, saidas, completo: !!a?.completo };
   });
 
   // Estimativa de crescimento: novos leads menos descadastros e spam, nos três últimos meses fechados com dados.
@@ -178,6 +184,7 @@ export async function MetaEHistorico() {
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">{ano} mês a mês</h2>
+        <BuscarAnoRD ano={ano} meses={meses.filter((m) => (m === mesAtual ? !hoje.endsWith("-01") : !api.get(m)?.completo)).map((m) => ({ valor: m, rotulo: rotulo(m) }))} />
         <div className="overflow-x-auto rounded-xl border bg-card p-4 shadow-sm">
           <table className="w-full text-sm">
             <thead>
@@ -210,7 +217,7 @@ export async function MetaEHistorico() {
           <p className="mt-2 text-xs text-muted-foreground">
             Descadastros, spam e rejeitados são dos e-mails de campanha e de automação. “Parcial”: o mês ainda não foi buscado inteiro (ou não terminou).
           </p>
-          {confere === "diverge" ? (
+          {!daPlanilha && confere === "diverge" ? (
             <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
               O funil do RD conta diferente dos números informados:{" "}
               {Array.from(informados.keys())

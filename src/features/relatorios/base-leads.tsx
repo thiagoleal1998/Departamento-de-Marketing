@@ -1,10 +1,10 @@
 import { AlertTriangle, CheckCircle2, OctagonAlert, Users } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { hojeSP, dataBr } from "@/features/divulgacao/tipos";
-import { cn } from "@/lib/utils";
+import { cn, formatarDataHora } from "@/lib/utils";
 import { GraficoColunas, Indicador } from "./graficos";
 import { EditarBaseLeads, type PosicaoAtual } from "./base-leads-form";
-import { BuscarAnoRD } from "./rd-ano-botoes";
+import { leadsDaPlanilha } from "./leads-planilha";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const rotuloMes = (aaaaMm: string) => `${MESES[Number(aaaaMm.slice(5, 7)) - 1]}/${aaaaMm.slice(0, 4)}`;
@@ -20,16 +20,20 @@ function mesesRecentes(hoje: string) {
   });
 }
 
-/** Base de leads do RD Station: entradas por mês, tamanho da base e uso da franquia do plano. */
+/**
+ * Base de leads: tamanho da base, uso da franquia e entradas por mês. Os novos leads vêm da planilha (fonte oficial);
+ * se ela não puder ser lida, aparecem os informados e o funil do RD, marcados.
+ */
 export async function BaseDeLeads() {
   const supabase = await criarClienteServidor();
   const ano = Number(hojeSP().slice(0, 4));
-  const [mesesR, posicaoR, apiR] = await Promise.all([
+  const [mesesR, posicaoR, apiR, planilha] = await Promise.all([
     supabase.from("rd_leads_mensais").select("mes, novos").order("mes", { ascending: false }).limit(36),
     supabase.from("rd_base_posicoes").select("referencia, total, ativos, plano, limite_ativos").order("referencia", { ascending: false }).limit(1),
-    // Sem a 0101 não há funil nem botão de busca: o ano mostra só o que foi informado.
-    supabase.from("rd_mensal_api").select("mes, funil_contatos, completo").gte("mes", `${ano}-01-01`),
+    supabase.from("rd_mensal_api").select("mes, funil_contatos").gte("mes", `${ano}-01-01`),
+    leadsDaPlanilha(),
   ]);
+  const dados = "dados" in planilha ? planilha.dados : null;
 
   if (mesesR.error || posicaoR.error) {
     return <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Base de leads: rode a migration 0100 no Supabase para ativar este bloco.</p>;
@@ -37,32 +41,31 @@ export async function BaseDeLeads() {
 
   const meses = ((mesesR.data as { mes: string; novos: number }[] | null) ?? []).slice().reverse();
   const posicao = ((posicaoR.data as (PosicaoAtual & { referencia: string })[] | null) ?? [])[0] ?? null;
-  const ultimos = meses.slice(-3);
-  const media = ultimos.length ? Math.round(ultimos.reduce((t, m) => t + m.novos, 0) / ultimos.length) : 0;
-
-  // O ano inteiro, mês a mês: o número informado pela liderança; sem ele, o do funil do RD (marcado).
+  // O ano inteiro, mês a mês: a planilha; sem ela, o informado pela liderança e, por último, o funil do RD.
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
-  const api = ((apiR.data as { mes: string; funil_contatos: number | null; completo: boolean }[] | null) ?? []).map((x) => ({ ...x, mes: x.mes.slice(0, 7) }));
   const informados = new Map(meses.map((m) => [m.mes.slice(0, 7), m.novos]));
-  const funil = new Map(api.filter((x) => x.funil_contatos !== null).map((x) => [x.mes, x.funil_contatos!]));
+  const funil = new Map(
+    ((apiR.data as { mes: string; funil_contatos: number | null }[] | null) ?? []).filter((x) => x.funil_contatos !== null).map((x) => [x.mes.slice(0, 7), x.funil_contatos!])
+  );
   const doAno = Array.from({ length: 12 }, (_, i) => {
     const mes = `${ano}-${String(i + 1).padStart(2, "0")}`;
-    const informado = informados.get(mes);
-    const peloFunil = informado === undefined && funil.has(mes);
-    return { mes, novos: informado ?? (peloFunil ? funil.get(mes)! : null), peloFunil, emAndamento: mes === mesAtual, futuro: mes > mesAtual };
+    const daPlanilha = dados?.porAno[ano]?.[i] ?? null;
+    const reserva = informados.get(mes) ?? funil.get(mes) ?? null;
+    const futuro = mes > mesAtual;
+    const novos = futuro ? null : dados ? daPlanilha : reserva;
+    return { mes, novos, peloFunil: !dados && novos !== null && !informados.has(mes), emAndamento: mes === mesAtual };
   });
   const fechados = doAno.filter((m) => m.novos !== null && !m.emAndamento);
   const soma = fechados.reduce((t, m) => t + m.novos!, 0);
-  const faltam = doAno.filter((m) => m.novos === null && m.mes < mesAtual).length;
-  // Meses que ainda vale buscar no RD (no dia 1º o mês atual não tem nada: os dados vão até ontem).
-  const aBuscar = doAno.filter((m) => !m.futuro && (m.emAndamento ? !hoje.endsWith("-01") : !api.find((x) => x.mes === m.mes)?.completo));
+  const ultimos = fechados.slice(-3);
+  const media = ultimos.length ? Math.round(ultimos.reduce((t, m) => t + m.novos!, 0) / ultimos.length) : 0;
+  const anterior = dados?.porAno[ano - 1] ?? null;
 
-  /** Variação sobre o mês anterior, quando os dois meses estão fechados e com número. */
+  /** Variação sobre o mês anterior, quando os dois meses estão fechados e vêm da mesma fonte. */
   const variacao = (i: number) => {
     const atual = doAno[i];
     const antes = doAno[i - 1];
-    // Não compara número informado com número do funil: são medidas diferentes.
     if (!antes?.novos || atual.novos === null || atual.emAndamento || antes.peloFunil !== atual.peloFunil) return null;
     return ((atual.novos - antes.novos) / antes.novos) * 100;
   };
@@ -127,13 +130,11 @@ export async function BaseDeLeads() {
         </>
       ) : null}
 
-      {apiR.error ? null : <BuscarAnoRD ano={ano} meses={aBuscar.map((m) => ({ valor: m.mes, rotulo: rotuloMes(m.mes) }))} />}
-      {faltam > 0 ? (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {faltam === 1 ? "Falta 1 mês" : `Faltam ${faltam} meses`} de {ano}.{" "}
-          Clique em “Buscar {ano} no RD Station” ou lance os números em “Atualizar números da base”.
-        </p>
-      ) : null}
+      {"erro" in planilha ? (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">{planilha.erro} Enquanto isso, os meses abaixo usam os números informados e o funil do RD.</p>
+      ) : (
+        <p className="text-xs text-muted-foreground">Novos leads lidos da planilha em {formatarDataHora(planilha.lidaEm)}. Atualize a página para ler de novo.</p>
+      )}
 
       <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
         <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
@@ -165,9 +166,6 @@ export async function BaseDeLeads() {
               })}
             </tbody>
           </table>
-          {doAno.some((m) => m.peloFunil) ? (
-            <p className="text-xs text-muted-foreground">“funil”: número do funil do RD, que não é contado do mesmo jeito que os informados. Compare esses meses com cautela.</p>
-          ) : null}
           {fechados.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               Soma: {n(soma)} em {fechados.length} {fechados.length === 1 ? "mês fechado" : "meses fechados"} · média de {n(Math.round(soma / fechados.length))} por mês.
@@ -176,13 +174,57 @@ export async function BaseDeLeads() {
         </div>
         <GraficoColunas
           titulo="Entrada de novos cadastros"
-          descricao={`${ano}, mês a mês. Mês sem coluna ainda não tem número.`}
+          descricao={anterior ? `${ano} comparado com ${ano - 1}, mês a mês.` : `${ano}, mês a mês. Mês sem coluna ainda não tem número.`}
           rotulos={doAno.map((m) => rotuloMes(m.mes).slice(0, 3))}
-          series={[{ nome: "Novos leads", valores: doAno.map((m) => m.novos) }]}
+          series={[
+            ...(anterior ? [{ nome: String(ano - 1), valores: anterior }] : []),
+            { nome: String(ano), valores: doAno.map((m) => m.novos) },
+          ]}
         />
       </div>
 
-      <EditarBaseLeads meses={mesesRecentes(hoje)} hoje={hoje} atual={posicao} />
+      {dados ? (
+        <div className="space-y-2 overflow-x-auto rounded-xl border bg-card p-4 shadow-sm">
+          <h3 className="text-sm font-semibold">Leads por mês e ano da primeira conversão</h3>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-xs text-muted-foreground">
+                <th className="py-1.5 text-left font-medium">Mês</th>
+                {dados.anos.map((a) => (
+                  <th key={a} className="px-2 py-1.5 text-right font-medium">
+                    {a}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {MESES.map((mes, i) => (
+                <tr key={mes}>
+                  <td className="py-1.5">{mes}</td>
+                  {dados.anos.map((a) => (
+                    <td key={a} className="px-2 py-1.5 text-right tabular-nums">
+                      {dados.porAno[a][i] === null ? "—" : n(dados.porAno[a][i]!)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className="font-semibold">
+                <td className="py-1.5">Total</td>
+                {dados.anos.map((a) => (
+                  <td key={a} className="px-2 py-1.5 text-right tabular-nums">
+                    {n(dados.porAno[a].reduce<number>((s, v) => s + (v ?? 0), 0))}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+          <p className="text-xs text-muted-foreground">
+            Total geral na planilha: {n(dados.total)} leads{dados.semData ? `, dos quais ${n(dados.semData)} sem data` : ""}. Conta quem está na lista hoje: se contatos saem dela, meses antigos diminuem.
+          </p>
+        </div>
+      ) : null}
+
+      <EditarBaseLeads meses={mesesRecentes(hoje)} hoje={hoje} atual={posicao} comMeses={!dados} />
     </section>
   );
 }
