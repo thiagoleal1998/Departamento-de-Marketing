@@ -163,7 +163,10 @@ export async function sincronizarPeriodo(p: PeriodoSazonal, origem: string): Pro
 export async function sincronizarSazonais(origem: string): Promise<{ resultados: ResultadoSazonal[]; erros: string[] }> {
   const resultados: ResultadoSazonal[] = [];
   const erros: string[] = [];
-  for (const p of PERIODOS_SAZONAIS) {
+  // Períodos encerrados não são mais lidos (sem a migration 0104 a consulta falha e nenhum é pulado).
+  const { data } = await criarClienteAdmin().from("comercial_sazonal_sync").select("periodo").not("encerrado_em", "is", null);
+  const encerrados = new Set(((data as { periodo: string }[] | null) ?? []).map((x) => x.periodo));
+  for (const p of PERIODOS_SAZONAIS.filter((x) => !encerrados.has(x.id))) {
     try {
       resultados.push(await sincronizarPeriodo(p, origem));
     } catch (e) {

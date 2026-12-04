@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { servicoDisponivel } from "@/lib/supabase/admin";
 import { sincronizarComercial } from "./sincronizar";
+import { ETIQUETA_CONDICOES } from "./condicoes";
 
 export type EstadoSync = { ok?: boolean; erro?: string; alteradas?: number; lpsAtualizadas?: number; aviso?: string };
 
@@ -19,6 +20,8 @@ export async function sincronizarAgora(): Promise<EstadoSync> {
     return { erro: "Apenas a liderança pode sincronizar." };
   }
   if (!servicoDisponivel()) return { erro: "Serviço indisponível no servidor." };
+  // Condições exclusivas e corridas de vendas são relidas na próxima abertura.
+  revalidateTag(ETIQUETA_CONDICOES);
   try {
     const r = await sincronizarComercial("manual");
     revalidatePath("/comercial");

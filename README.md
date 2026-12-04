@@ -101,6 +101,8 @@ Copie `.env.local.example` para `.env.local` e preencha. **Nunca** versione o `.
 | `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` | opcional | Integração Canva |
 | `DISCRH_API_KEY` | opcional | Perfis comportamentais |
 | `RESEND_API_KEY`, `EMAIL_REMETENTE` | opcional | E-mail do resumo semanal |
+| `LEADS_PLANILHA_ID`, `LEADS_PLANILHA_ABA` | opcional | Planilha de leads (Relatórios > RD Station) |
+| `CONDICOES_PLANILHA_ID` | opcional | Planilha de condições exclusivas e corridas de vendas (Comercial) |
 
 ### 3. Banco de dados
 
@@ -128,6 +130,7 @@ WhatsApp nos perfis: aplique manualmente `supabase/migrations/0088_profile_whats
 | 0089 | `escala_feriados.modalidade` (presencial ou home office), padrão presencial |
 | 0091 | `folgas.retorno`: data de retorno ao trabalho |
 | 0095 | Área Liderança Operacional em `setores` e nova ordem |
+| 0104 | `comercial_sazonal_sync.encerrado_em` e `encerrado_por` (encerrar campanha sazonal) |
 | 0103 | `ponto_indicadores` (estrutura; os dados não ficam no repositório) |
 | 0102 | `tarefa_recorrencias`, `tarefas.recorrencia_id` e `recorrencia_data` |
 | 0101 | `rd_mensal_api` (funil e automações por mês) e `rd_meta` (meta de ativos e projeção de referência) |
@@ -203,6 +206,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.99.0** | Comercial: abas **Corrida de vendas** e **Condições exclusivas** (planilha própria) e botão **Encerrar campanha** nos períodos sazonais (migration 0104) |
 | **1.98.2** | Gestão > Equipe: o cartão não repete o nome quando o apelido é parte dele |
 | **1.98.1** | Dashboard: a agenda de Jonas saiu do letreiro |
 | **1.98.0** | Perfil do membro abre em um **Resumo** (atividades, comportamento, ponto e como proceder), com as seções Indicadores de ponto e Perfil comportamental |

@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ExternalLink, Search, Sparkles } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Archive, ExternalLink, Loader2, RotateCcw, Search, Sparkles } from "lucide-react";
+import { useDialogo } from "@/components/shared/dialogo-provider";
+import { Button } from "@/components/ui/button";
+import { definirPeriodoEncerrado } from "./sazonal-actions";
 import {
   ORDEM_SITUACAO,
   ROTULO_CAMPO_SAZONAL,
@@ -85,8 +89,41 @@ function CardHotel({ h }: { h: HotelSazonal & { atualizadoEm: string | null } })
   );
 }
 
+/** Encerra ou reativa a campanha inteira, com confirmação. */
+function BotaoEncerrar({ periodo }: { periodo: PeriodoView }) {
+  const router = useRouter();
+  const { confirmar, avisar } = useDialogo();
+  const [pendente, start] = useTransition();
+  const encerrado = !!periodo.encerradoEm;
+
+  async function alternar() {
+    const ok = await confirmar({
+      titulo: encerrado ? `Reativar ${periodo.nome}?` : `Encerrar ${periodo.nome}?`,
+      descricao: encerrado
+        ? "As condições voltam a aparecer nos produtos e a planilha volta a ser lida."
+        : "As condições de todos os hotéis deixam de aparecer nos produtos e na busca, e a planilha para de ser lida. Você pode reativar depois.",
+      confirmar: encerrado ? "Reativar" : "Encerrar campanha",
+      perigo: !encerrado,
+    });
+    if (!ok) return;
+    start(async () => {
+      const r = await definirPeriodoEncerrado(periodo.id, !encerrado);
+      if (r.erro) await avisar(r.erro);
+      else router.refresh();
+    });
+  }
+
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={alternar} disabled={pendente}>
+      {pendente ? <Loader2 className="size-4 animate-spin" /> : encerrado ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
+      {encerrado ? "Reativar campanha" : "Encerrar campanha"}
+    </Button>
+  );
+}
+
 /** Aba "Períodos sazonais": hotéis de cada campanha, com busca e filtro por situação. */
-export function PeriodosSazonais({ periodos }: { periodos: PeriodoView[] }) {
+export function PeriodosSazonais({ periodos, podeGerir }: { periodos: PeriodoView[]; podeGerir: boolean }) {
+  const [verEncerrada, setVerEncerrada] = useState(false);
   const [id, setId] = useState(periodos[0]?.id ?? "");
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<SituacaoSazonal | "todas" | "atualizados">("todas");
@@ -131,10 +168,27 @@ export function PeriodosSazonais({ periodos }: { periodos: PeriodoView[] }) {
             {periodo.erro ? <span className="text-destructive"> · Erro: {periodo.erro}</span> : null}
           </p>
         </div>
-        <a href={periodo.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <ExternalLink className="size-4" /> Abrir planilha
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={periodo.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+            <ExternalLink className="size-4" /> Abrir planilha
+          </a>
+          {podeGerir ? <BotaoEncerrar key={periodo.id} periodo={periodo} /> : null}
+        </div>
       </div>
+
+      {periodo.encerradoEm ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4 text-sm">
+          <p>
+            <strong>Campanha encerrada</strong> em {periodo.encerradoEm}. As condições não aparecem mais nos produtos.
+          </p>
+          <button type="button" onClick={() => setVerEncerrada((v) => !v)} className="font-medium text-primary hover:underline">
+            {verEncerrada ? "Ocultar condições antigas" : "Ver condições antigas"}
+          </button>
+        </div>
+      ) : null}
+
+      {periodo.encerradoEm && !verEncerrada ? null : (
+      <>
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setSituacao("todas")} className={chip(situacao === "todas")}>
@@ -165,6 +219,8 @@ export function PeriodosSazonais({ periodos }: { periodos: PeriodoView[] }) {
             <CardHotel key={h.chave} h={h} />
           ))}
         </div>
+      )}
+      </>
       )}
     </div>
   );

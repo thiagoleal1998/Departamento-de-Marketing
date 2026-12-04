@@ -99,7 +99,7 @@ export function BuscaGeral({ itens }: { itens: ItemBusca[] }) {
               <p className="px-3 py-1.5 text-[11px] text-muted-foreground">{resultados.length >= 14 ? "14+ resultados" : `${resultados.length} resultado(s)`} · em todas as abas</p>
               <ul>
                 {resultados.map((r, k) => (
-                  <li key={r.aba + r.chave + r.nome}>
+                  <li key={r.aba + r.chave + r.nome + k}>
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}

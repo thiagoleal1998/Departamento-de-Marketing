@@ -129,4 +129,6 @@ export interface PeriodoView {
   /** Data e hora da última leitura, já formatada. */
   sincronizadoEm: string | null;
   erro: string | null;
+  /** Data (já formatada) em que a campanha foi encerrada; null = em vigor. */
+  encerradoEm: string | null;
 }

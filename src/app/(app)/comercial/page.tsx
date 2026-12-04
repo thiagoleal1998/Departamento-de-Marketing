@@ -15,6 +15,8 @@ import { MarcarVisto } from "@/features/notificacoes/marcar-visto";
 import { PeriodosSazonais } from "@/features/comercial/sazonal-painel";
 import { BuscaGeral, type ItemBusca } from "@/features/comercial/busca-geral";
 import { sincronizarPeriodo } from "@/features/comercial/sazonal";
+import { buscarCondicoes, condicoesPlanilhaUrl } from "@/features/comercial/condicoes";
+import { CondicoesPainel } from "@/features/comercial/condicoes-painel";
 import {
   PERIODOS_SAZONAIS,
   hotelCombina,
@@ -87,13 +89,15 @@ export default async function ComercialPage({
     ? await supabase.from("comercial_alteracoes").select("id", { count: "exact", head: true }).gte("detectado_em", desdeJanela).lte("detectado_em", visto).neq("tipo", "removido")
     : { count: 0 };
   // Períodos sazonais (Black November…): relê a planilha se a última leitura tem mais de 10 minutos.
-  const lerSyncSazonal = () => supabase.from("comercial_sazonal_sync").select("periodo, sincronizado_em, erro");
+  const lerSyncSazonal = () => supabase.from("comercial_sazonal_sync").select("*");
   let { data: sazSyncData, error: sazErro } = await lerSyncSazonal();
   const semTabelaSazonal = !!sazErro;
   if (!semTabelaSazonal && servicoDisponivel()) {
-    const lidos = (sazSyncData as { periodo: string; sincronizado_em: string | null }[] | null) ?? [];
+    const lidos = (sazSyncData as { periodo: string; sincronizado_em: string | null; encerrado_em?: string | null }[] | null) ?? [];
     const velhos = PERIODOS_SAZONAIS.filter((p) => {
-      const ult = lidos.find((x) => x.periodo === p.id)?.sincronizado_em;
+      const lido = lidos.find((x) => x.periodo === p.id);
+      if (lido?.encerrado_em) return false;
+      const ult = lido?.sincronizado_em;
       return !ult || Date.now() - new Date(ult).getTime() > 10 * 60_000;
     });
     for (const p of velhos) await sincronizarPeriodo(p, "pagina").catch(() => undefined);
@@ -123,7 +127,7 @@ export default async function ComercialPage({
   // Hotéis dos períodos sazonais, com a data de atualização só enquanto o destaque vale.
   const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit" });
   const recenteSaz = (iso: string | null) => (iso && iso > desdeJanela ? dataCurta(iso) : null);
-  const sazSyncPor = new Map(((sazSyncData as { periodo: string; sincronizado_em: string | null; erro: string | null }[] | null) ?? []).map((x) => [x.periodo, x]));
+  const sazSyncPor = new Map(((sazSyncData as { periodo: string; sincronizado_em: string | null; erro: string | null; encerrado_em?: string | null }[] | null) ?? []).map((x) => [x.periodo, x]));
   const periodosView: PeriodoView[] = PERIODOS_SAZONAIS.map((p) => ({
     id: p.id,
     nome: p.nome,
@@ -131,11 +135,14 @@ export default async function ComercialPage({
     hoteis: ((sazData as HotelSazonal[] | null) ?? []).filter((h) => h.periodo === p.id).map((h) => ({ ...h, atualizadoEm: recenteSaz(h.alterado_em) })),
     sincronizadoEm: sazSyncPor.get(p.id)?.sincronizado_em ? quando(sazSyncPor.get(p.id)!.sincronizado_em) : null,
     erro: sazSyncPor.get(p.id)?.erro ?? null,
+    encerradoEm: sazSyncPor.get(p.id)?.encerrado_em ? quando(sazSyncPor.get(p.id)!.encerrado_em!) : null,
   }));
-  const totalSazAtualizados = periodosView.reduce((n, p) => n + p.hoteis.filter((h) => h.atualizadoEm).length, 0);
+  // Campanha encerrada some dos produtos, da busca e do selo da aba.
+  const emVigor = periodosView.filter((p) => !p.encerradoEm);
+  const totalSazAtualizados = emVigor.reduce((n, p) => n + p.hoteis.filter((h) => h.atualizadoEm).length, 0);
   /** Condições da Black (e outros períodos) que valem para um produto, achadas pelo nome do hotel. */
   const sazonaisDe = (nomes: string[]): SazonalNoCard[] =>
-    periodosView.flatMap((p) => {
+    emVigor.flatMap((p) => {
       const h = p.hoteis.find((x) => nomes.some((n) => hotelCombina(x.hotel, n)));
       return h
         ? [{ periodoId: p.id, periodoNome: p.nome, hotel: h.hotel, status: h.status, condicao: h.condicao, vendas: h.vendas, hospedagens: h.hospedagens, observacao: h.observacao, atualizadoEm: h.atualizadoEm, anterior: h.anterior }]
@@ -146,7 +153,9 @@ export default async function ComercialPage({
   const ATIVOS = "Produtos ativos";
   const SAZONAL = "Períodos sazonais";
   const CONFERENCIA = "Conferência com as LPs";
-  const abas = secoes.length > 0 ? [ATIVOS, ...secoes, SAZONAL, CONFERENCIA] : [];
+  const CORRIDAS = "Corrida de vendas";
+  const EXCLUSIVAS = "Condições exclusivas";
+  const abas = secoes.length > 0 ? [ATIVOS, ...secoes, CORRIDAS, EXCLUSIVAS, SAZONAL, CONFERENCIA] : [];
   const primeiraComAlteracao = linhas.find((l) => recente.has(l.chave))?.secao;
   const ativa = abas.includes(abaRaw ?? "")
     ? (abaRaw as string)
@@ -257,10 +266,19 @@ export default async function ComercialPage({
       etiquetas: [ROTULO_SITUACAO[p.conferencia.situacao], ...(p.soLp ? ["só no cadastro de LPs"] : []), ...(p.sazonais?.length ? p.sazonais.map((z) => z.periodoNome) : [])],
       texto: norma((p.partes ? p.partes.flatMap((x) => [x.nome, ...x.campos.flatMap((c) => c.linhas.map((l) => l.t))]) : p.campos.flatMap((c) => c.linhas.map((l) => l.t))).join(" ")).slice(0, 1500),
     })),
-    ...periodosView.flatMap((per) =>
+    ...emVigor.flatMap((per) =>
       per.hoteis.map((h) => ({ chave: "", nome: h.hotel, aba: SAZONAL, etiquetas: [per.nome, h.status.split("\n")[0].slice(0, 40)], texto: norma([h.condicao, h.observacao, h.status].join(" ")).slice(0, 600) }))
     ),
   ];
+
+  // Corridas de vendas e condições exclusivas (planilha própria) também entram na busca.
+  const condicoes = await buscarCondicoes();
+  for (const [aba, grupos] of [[CORRIDAS, condicoes.dados?.corridas ?? []], [EXCLUSIVAS, condicoes.dados?.exclusivas ?? []]] as const) {
+    for (const g of grupos)
+      g.itens.forEach((i) =>
+        itensBusca.push({ chave: "", nome: i.nome, aba, etiquetas: [g.nome], texto: norma([i.status, ...i.campos.map((c) => c.valor)].join(" ")).slice(0, 600) })
+      );
+  }
 
   // Alterações recentes por aba (para o aviso das abas).
   const alteradosPorSecao = new Map<string, number>();
@@ -404,7 +422,19 @@ export default async function ComercialPage({
                 descricao="Rode a migration 0083 no Supabase para ativar esta aba (Black November e outras campanhas)."
               />
             ) : (
-              <PeriodosSazonais periodos={periodosView} />
+              <PeriodosSazonais periodos={periodosView} podeGerir={ehLideranca(usuario.role)} />
+            )
+          ) : ativa === CORRIDAS || ativa === EXCLUSIVAS ? (
+            condicoes.dados ? (
+              <CondicoesPainel
+                key={ativa}
+                grupos={ativa === CORRIDAS ? condicoes.dados.corridas : condicoes.dados.exclusivas}
+                url={condicoesPlanilhaUrl()}
+                lidoEm={quando(condicoes.dados.lidoEm)}
+                vazio={ativa === CORRIDAS ? "Nenhuma corrida de vendas na planilha." : "Nenhuma condição exclusiva na planilha."}
+              />
+            ) : (
+              <EmptyState icone={Handshake} titulo={`${ativa} indisponível`} descricao={condicoes.erro ?? ""} />
             )
           ) : ativa === CONFERENCIA ? (
             <ConferenciaPainel
