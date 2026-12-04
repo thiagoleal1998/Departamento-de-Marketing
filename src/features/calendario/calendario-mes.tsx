@@ -1,5 +1,8 @@
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { hojeSP } from "@/features/divulgacao/tipos";
+import { buscarCondicoes } from "@/features/comercial/condicoes";
+import { corridasVigentes } from "@/features/comercial/corridas";
+import { itensDasCorridas } from "@/features/comercial/corridas-calendario";
 import { CalendarioDashboard } from "./calendario-dashboard";
 import type { ItemCalendario, ProjetoNoCalendario } from "./lista-calendario";
 
@@ -12,10 +15,11 @@ export async function CalendarioMes() {
   const fim = new Date(Date.UTC(a, m + 2, 0)).toISOString().slice(0, 10); // último dia do mês seguinte
 
   const supabase = await criarClienteServidor();
-  const [itensR, projsR, perfisR] = await Promise.all([
+  const [itensR, projsR, perfisR, condicoes] = await Promise.all([
     supabase.from("calendario_conteudo").select("id, nome, data, status, tipo, canais, responsaveis, tipo_post, objetivo, publico, tags").gte("data", ini).lte("data", fim).order("data", { ascending: true }).limit(1500),
     supabase.from("projetos").select("id, nome, categoria, status, responsavel_id, data_inicio, data_fim").or("data_inicio.not.is.null,data_fim.not.is.null").limit(500),
     supabase.from("profiles").select("id, nome"),
+    buscarCondicoes(),
   ]);
   const nomes = new Map(((perfisR.data as { id: string; nome: string }[] | null) ?? []).map((p) => [p.id, p.nome]));
   const projetos: ProjetoNoCalendario[] = ((projsR.data as { id: string; nome: string; categoria: string; status: string; responsavel_id: string | null; data_inicio: string | null; data_fim: string | null }[] | null) ?? [])
@@ -31,5 +35,7 @@ export async function CalendarioMes() {
       fim: p.data_fim,
     }));
 
-  return <CalendarioDashboard itens={(itensR.data as ItemCalendario[] | null) ?? []} projetos={projetos} hoje={hoje} />;
+  const corridas = itensDasCorridas(corridasVigentes(condicoes.dados?.corridas ?? [], hoje).corridas).filter((i) => i.data! >= ini && i.data! <= fim);
+
+  return <CalendarioDashboard itens={[...((itensR.data as ItemCalendario[] | null) ?? []), ...corridas]} projetos={projetos} hoje={hoje} />;
 }

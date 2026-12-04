@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/shared/link";
 import { cn } from "@/lib/utils";
-import { corTipo, concluido, etiquetaDe, itensDosProjetos, seloDe, type ItemCalendario, type ProjetoNoCalendario } from "./lista-calendario";
+import { corTipo, concluido, etiquetaDe, itensDosProjetos, seloDe, MarcasDiscretas, type ItemCalendario, type ProjetoNoCalendario } from "./lista-calendario";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -53,7 +53,7 @@ export function CalendarioDashboard({ itens, projetos, hoje }: { itens: ItemCale
     });
   }, [a, m, prefixo]);
   const semanas = celulas.slice(35).every((c) => !c.doMes) ? 5 : 6;
-  const noMes = todos.filter((i) => i.data?.startsWith(prefixo)).length;
+  const noMes = todos.filter((i) => !i.discreto && i.data?.startsWith(prefixo)).length;
 
   return (
     <section
@@ -109,7 +109,8 @@ export function CalendarioDashboard({ itens, projetos, hoje }: { itens: ItemCale
           </div>
           <div className="grid grid-cols-7">
             {celulas.slice(0, semanas * 7).map((c, n) => {
-              const lista = c.doMes ? porData.get(c.data) ?? [] : [];
+              const doDia = c.doMes ? porData.get(c.data) ?? [] : [];
+              const lista = doDia.filter((i) => !i.discreto);
               const ehHoje = c.data === hoje;
               return (
                 <div
@@ -152,6 +153,7 @@ export function CalendarioDashboard({ itens, projetos, hoje }: { itens: ItemCale
                     );
                   })}
                   {lista.length > POR_CELULA ? <span className="block px-1 text-[10px] font-medium text-muted-foreground">+{lista.length - POR_CELULA} mais</span> : null}
+                  <MarcasDiscretas itens={doDia.filter((i) => i.discreto)} />
                 </div>
               );
             })}

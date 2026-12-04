@@ -14,6 +14,7 @@ import { exigirUsuario } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { ehLideranca } from "@/lib/permissions";
 import { PainelLideranca } from "@/features/dashboard/painel-lideranca";
+import { CorridasDeVendas } from "@/features/dashboard/corridas-vendas";
 import { ProximasAusencias } from "@/features/dashboard/proximas-ausencias";
 import { DivulgacaoHoje } from "@/features/divulgacao/divulgacao-hoje";
 import { AlertasDestinos } from "@/features/noticias/alertas-destinos";
@@ -108,6 +109,11 @@ export default async function DashboardPage() {
       ) : (
         <PageHeader titulo={`Olá, ${usuario.nome.split(" ")[0]} 👋`} descricao="Aqui está o resumo do seu dia." />
       )}
+
+      {/* Corridas de vendas em andamento e próximas, para todos. */}
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-muted/50" />}>
+        <ComLimite de={CorridasDeVendas} titulo="As corridas de vendas" ms={15_000} />
+      </Suspense>
 
       {lideranca ? (
         <Suspense fallback={<EsqueletoPainel />}>

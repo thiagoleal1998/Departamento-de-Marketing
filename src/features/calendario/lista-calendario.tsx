@@ -31,6 +31,8 @@ export interface ItemCalendario {
   criado_por?: string | null;
   /** Item vindo de um projeto (evento, famtour…): só abre o projeto, não edita aqui. */
   href?: string | null;
+  /** Dia do meio de um período (corrida de vendas): aparece só como uma marca fina. */
+  discreto?: boolean;
 }
 
 export interface ProjetoNoCalendario {
@@ -45,7 +47,7 @@ export interface ProjetoNoCalendario {
 
 /** Palavra que identifica o tipo de projeto no calendário (FAMTOUR, EVENTO…). */
 const SELO_PROJETO: Record<string, string> = { Eventos: "EVENTO", Feira: "FEIRA", Famtour: "FAMTOUR", "Projetos de Marketing": "PROJETO", "VT's": "VT" };
-export const seloDe = (tipo: string | null) => (tipo && SELO_PROJETO[tipo]) || "PROJETO";
+export const seloDe = (tipo: string | null) => (tipo === "Corrida de vendas" ? "CORRIDA" : (tipo && SELO_PROJETO[tipo]) || "PROJETO");
 
 const MAX_DIAS_PROJETO = 60;
 const diasEntre = (ini: string, fim: string) => {
@@ -103,6 +105,7 @@ const TIPO_COR: Record<string, { chip: string; ponto: string; borda: string }> =
   "VT's": { chip: "bg-fuchsia-100 text-fuchsia-900 dark:bg-fuchsia-950 dark:text-fuchsia-200", ponto: "bg-fuchsia-500", borda: "border-l-fuchsia-500" },
   ULV: { chip: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200", ponto: "bg-sky-500", borda: "border-l-sky-500" },
   "Treinamento Agentes": { chip: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200", ponto: "bg-teal-500", borda: "border-l-teal-500" },
+  "Corrida de vendas": { chip: "bg-lime-100 text-lime-900 dark:bg-lime-950 dark:text-lime-200", ponto: "bg-lime-600", borda: "border-l-lime-600" },
   "Gravação": { chip: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200", ponto: "bg-red-500", borda: "border-l-red-500" },
 };
 const COR_PADRAO = { chip: "bg-muted text-foreground", ponto: "bg-muted-foreground/60", borda: "border-l-muted-foreground/40" };
@@ -110,6 +113,20 @@ export const corTipo = (t: string | null) => (t && TIPO_COR[t]) || COR_PADRAO;
 export const concluido = (s: string) => /postado|conclu/i.test(s);
 /** Tipos que mostram uma etiqueta escrita junto do nome (a cor sozinha não identificava o treinamento). */
 export const etiquetaDe = (t: string | null) => (t === "Treinamento Agentes" ? t : null);
+
+/** Dias do meio de uma corrida: uma linha fina por corrida, com o nome ao passar o mouse. */
+export function MarcasDiscretas({ itens }: { itens: ItemCalendario[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <span className="flex flex-col gap-0.5 pt-0.5">
+      {itens.map((i) => (
+        <Link key={i.id} href={i.href ?? "/operacional/calendario"} title={`Corrida de vendas em andamento: ${i.nome}`} aria-label={`Corrida de vendas em andamento: ${i.nome}`} className="block py-px">
+          <span className={cn("block h-1 rounded-full opacity-40", corTipo(i.tipo).ponto)} />
+        </Link>
+      ))}
+    </span>
+  );
+}
 
 const iso = (a: number, m: number, d: number) => new Date(Date.UTC(a, m, d)).toISOString().slice(0, 10);
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -121,9 +138,9 @@ const diaExtenso = (data: string) => {
 };
 
 /** Calendário geral: grade mensal (ou lista) com os conteúdos e eventos do time, com filtros. */
-export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuarioId, usuarioNome, lideranca = false }: { itens: ItemCalendario[]; projetos?: ProjetoNoCalendario[]; usuarioId: string; usuarioNome: string; lideranca?: boolean }) {
+export function ListaCalendario({ itens: itensDoCalendario, projetos = [], extras, usuarioId, usuarioNome, lideranca = false }: { itens: ItemCalendario[]; projetos?: ProjetoNoCalendario[]; extras?: ItemCalendario[]; usuarioId: string; usuarioNome: string; lideranca?: boolean }) {
   // Itens do calendário + projetos (eventos, famtours, feiras, VTs…) com data.
-  const itens = useMemo(() => [...itensDoCalendario, ...itensDosProjetos(projetos)], [itensDoCalendario, projetos]);
+  const itens = useMemo(() => [...itensDoCalendario, ...itensDosProjetos(projetos), ...(extras ?? [])], [itensDoCalendario, projetos, extras]);
   // Gerente e líder excluem qualquer item; o colaborador, o que ele criou. Itens antigos não guardam o autor:
   // para esses vale quem está entre os responsáveis.
   const podeExcluirItem = (i: ItemCalendario) => !i.href && (lideranca || i.criado_por === usuarioId || (!i.criado_por && ehResponsavel(usuarioNome, i.responsaveis)));
@@ -158,7 +175,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
   const semData = useMemo(() => visiveis.filter((i) => !i.data), [visiveis]);
 
   const prefixoMes = `${cursor.a}-${String(cursor.m + 1).padStart(2, "0")}`;
-  const noMes = useMemo(() => visiveis.filter((i) => i.data?.startsWith(prefixoMes)).length, [visiveis, prefixoMes]);
+  const noMes = useMemo(() => visiveis.filter((i) => !i.discreto && i.data?.startsWith(prefixoMes)).length, [visiveis, prefixoMes]);
 
   // 6 semanas a partir do domingo anterior (ou do próprio dia 1º).
   const celulas = useMemo(() => {
@@ -170,7 +187,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
   }, [cursor, prefixoMes]);
   const semanas = celulas.slice(35).every((c) => !c.doMes) ? 5 : 6;
 
-  const diasDaLista = useMemo(() => [...porData.keys()].filter((d) => d.startsWith(prefixoMes)).sort(), [porData, prefixoMes]);
+  const diasDaLista = useMemo(() => [...porData.keys()].filter((d) => d.startsWith(prefixoMes) && porData.get(d)!.some((i) => !i.discreto)).sort(), [porData, prefixoMes]);
 
   function mover(delta: number) {
     setCursor((c) => {
@@ -206,7 +223,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
       <div className="flex justify-end gap-1">
         {i.href ? (
           <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-            <Link href={i.href}>Abrir projeto</Link>
+            <Link href={i.href}>{i.tipo === "Corrida de vendas" ? "Abrir corrida" : "Abrir projeto"}</Link>
           </Button>
         ) : (
           <Button variant="ghost" size="icon" className="size-7" aria-label={`Editar ${i.nome}`} onClick={() => setFormulario({ item: i, data: i.data ?? hoje })}>
@@ -304,7 +321,8 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
             </div>
             <div className="grid grid-cols-7">
               {celulas.slice(0, semanas * 7).map((c, n) => {
-                const lista = porData.get(c.data) ?? [];
+                const doDia = porData.get(c.data) ?? [];
+                const lista = doDia.filter((i) => !i.discreto);
                 const ehHoje = c.data === hoje;
                 return (
                   <div
@@ -368,6 +386,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
                         +{lista.length - POR_CELULA} mais
                       </button>
                     ) : null}
+                    <MarcasDiscretas itens={doDia.filter((i) => i.discreto)} />
                   </div>
                 );
               })}
@@ -380,7 +399,7 @@ export function ListaCalendario({ itens: itensDoCalendario, projetos = [], usuar
         diasDaLista.map((d) => (
           <section key={d} className="space-y-2">
             <h3 className="text-sm font-semibold text-muted-foreground">{diaExtenso(d)}</h3>
-            <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{(porData.get(d) ?? []).map(cartao)}</ul>
+            <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{(porData.get(d) ?? []).filter((i) => !i.discreto).map(cartao)}</ul>
           </section>
         ))
       )}

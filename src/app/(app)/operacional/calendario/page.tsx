@@ -7,6 +7,10 @@ import { PageHeader } from "@/components/shared/page-header";
 import { AvisosCalendario, type AvisoCalendario } from "@/features/calendario/avisos-calendario";
 import { mapaDePerfis } from "@/features/chamados/data";
 import { atualizarTreinamentosEmSegundoPlano } from "@/features/calendario/treinamentos-sync";
+import { buscarCondicoes } from "@/features/comercial/condicoes";
+import { corridasVigentes } from "@/features/comercial/corridas";
+import { itensDasCorridas } from "@/features/comercial/corridas-calendario";
+import { hojeSP } from "@/features/divulgacao/tipos";
 import type { ProjetoNoCalendario } from "@/features/calendario/lista-calendario";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +58,10 @@ export default async function CalendarioPage() {
     fim: p.data_fim,
   }));
 
+  // Corridas de vendas em andamento e futuras (planilha do Comercial).
+  const condicoes = await buscarCondicoes();
+  const corridas = itensDasCorridas(corridasVigentes(condicoes.dados?.corridas ?? [], hojeSP()).corridas);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -61,13 +69,13 @@ export default async function CalendarioPage() {
         descricao="E-mails, redes sociais, ofertas, podcasts e visitas do time em um só calendário. Clique em um dia para ver tudo o que está programado ou para incluir um item."
       />
       <AvisosCalendario avisos={avisos} />
-      {itens.length === 0 && projetos.length === 0 ? (
+      {itens.length === 0 && projetos.length === 0 && corridas.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
           <CalendarRange className="size-8" />
           Nenhum item ainda. Rode a migration 0048 para importar o calendário do Notion.
         </div>
       ) : (
-        <ListaCalendario itens={itens} projetos={projetos} usuarioId={usuario.id} usuarioNome={usuario.nome} lideranca={ehLideranca(usuario.role)} />
+        <ListaCalendario itens={itens} projetos={projetos} extras={corridas} usuarioId={usuario.id} usuarioNome={usuario.nome} lideranca={ehLideranca(usuario.role)} />
       )}
     </div>
   );
