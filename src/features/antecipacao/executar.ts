@@ -3,11 +3,15 @@ import { criarClienteAdmin, servicoDisponivel } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/push";
 import { hojeSP } from "@/features/divulgacao/tipos";
 import { formatarData, prazoParaGravar } from "@/lib/utils";
+import { proximoDiaUtil } from "@/features/folgas/tipos";
 import { buscarImportantes } from "./buscar";
 import { criarCardAutomatico, pessoasDosCards } from "./card";
-import { ENTREGAS, ROTULO_IMPORTANTE, cardTmjlv, quandoComeca } from "./regras";
+import { ENTREGAS, ROTULO_IMPORTANTE, cardTmjlv, quandoComeca, somarDias } from "./regras";
 
 type Admin = ReturnType<typeof criarClienteAdmin>;
+
+/** Dias depois do término para entregar (cai para o dia útil seguinte se for fim de semana ou feriado). */
+const DIAS_APOS_TERMINO = 4;
 
 const data = (d: string) => formatarData(prazoParaGravar(d));
 
@@ -40,6 +44,9 @@ export async function executarAntecipacao(): Promise<{ avisos: number; cards: nu
   const equipe = ((perfis as { id: string }[] | null) ?? []).map((p) => p.id);
   const pessoas = await pessoasDosCards(admin);
 
+  const { data: extras } = await admin.from("feriados_extras").select("data").gte("data", hoje);
+  const feriados = ((extras as { data: string }[] | null) ?? []).map((x) => x.data);
+
   for (const item of await buscarImportantes(admin, hoje)) {
     const rotulo = ROTULO_IMPORTANTE[item.tipo];
     // A data entra na chave do aviso: se mudar, avisa de novo.
@@ -49,6 +56,7 @@ export async function executarAntecipacao(): Promise<{ avisos: number; cards: nu
     }
     if (!pessoas) continue;
     const novos: string[] = [];
+    const prazo = proximoDiaUtil(somarDias(item.fim, DIAS_APOS_TERMINO - 1), feriados);
     for (const entrega of ENTREGAS[item.tipo] ?? []) {
       const chave = `card:${item.id}:${entrega}`;
       if (!(await reservar(admin, chave))) continue;
@@ -56,7 +64,7 @@ export async function executarAntecipacao(): Promise<{ avisos: number; cards: nu
       const id = await criarCardAutomatico(admin, pessoas, {
         titulo: `${entrega}: ${rotulo} ${item.nome}`,
         descricao: `${rotulo} **${item.nome}**, ${periodo}.\n\n**Entrega deste card:** ${entrega}.`,
-        prazo: item.fim,
+        prazo,
         tag: rotulo,
         origem: "Gerada uma semana antes do início",
       });
@@ -69,7 +77,7 @@ export async function executarAntecipacao(): Promise<{ avisos: number; cards: nu
     }
     if (novos.length > 0) {
       feito.cards += novos.length;
-      await avisar(admin, pessoas.todas, "tarefa", `${novos.length} card(s) criados: ${rotulo} ${item.nome}`, `Prazo em ${data(item.fim)}.`, "/operacional");
+      await avisar(admin, pessoas.todas, "tarefa", `${novos.length} card(s) criados: ${rotulo} ${item.nome}`, `Prazo em ${data(prazo)}.`, "/operacional");
     }
   }
 

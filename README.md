@@ -208,6 +208,7 @@ Detalhes e regras de cada módulo ficam no [`CLAUDE.md`](CLAUDE.md).
 
 | Versão | O que mudou |
 |---|---|
+| **1.104.1** | Cards automáticos de eventos, famtours e treinamentos vencem 4 dias após o término (ou no dia útil seguinte) |
 | **1.104.0** | **Antecipe-se**: aviso 7 dias antes de eventos, famtours, treinamentos, visitas, gravações, corridas e feriados; cards automáticos das entregas e card mensal do #TMJLV (migration 0106) |
 | **1.103.0** | Corrida de vendas encerrada gera o card **Divulgar o ganhador** (prazo de 1 semana), com aviso e destaque no painel (migration 0105) |
 | **1.102.0** | Comercial reorganizado em **Condições LPs**, Corrida de Vendas, Condições Exclusivas e Períodos Sazonais, com sub-abas em Condições LPs |

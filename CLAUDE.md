@@ -217,7 +217,7 @@ Todo o painel trabalha no **horário de Brasília (America/Sao_Paulo)**. Regras 
 
 ### Antecipação e cards automáticos (`src/features/antecipacao/`, v1.104.0, migration 0106)
 - Roda no cron de lembretes (diário, 8h). 7 dias antes (`DIAS_ANTES`): aviso no sino e push para **todos os ativos** e bloco “Antecipe-se” no painel. Fontes: projetos Eventos/Feiras/Famtour; calendário (Treinamento Agentes, Visita, Gravação); começo de corrida; feriados.
-- Cards (um por entrega, decisão do usuário): evento/feira/famtour = Matéria, E-mail, Vídeo; treinamento = Lâmina de agradecimento, Lâmina do campeão do sorteio (se houver), E-mail. **Prazo = dia em que termina.** Visita, gravação, corrida e feriado só avisam.
+- Cards (um por entrega, decisão do usuário): evento/feira/famtour = Matéria, E-mail, Vídeo; treinamento = Lâmina de agradecimento, Lâmina do campeão do sorteio (se houver), E-mail. **Prazo = 4 dias após o término** (`DIAS_APOS_TERMINO`; fim de semana ou feriado vai para o dia útil seguinte), v1.104.1. Visita, gravação, corrida e feriado só avisam.
 - #TMJLV: um card por mês na primeira semana, prazo dia 7 (ou dia útil anterior).
 - Solicitante/responsável/colaboradora e prioridade em `card.ts` (usado também pelo ganhador da corrida). A chave não leva a data no card: se a data do evento mudar, avisa de novo mas **não** recria nem move o prazo; card excluído não volta.
 
