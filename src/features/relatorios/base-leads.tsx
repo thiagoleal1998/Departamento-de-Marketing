@@ -195,6 +195,7 @@ export async function BaseDeLeads() {
                     {a}
                   </th>
                 ))}
+                <th className="px-2 py-1.5 text-right font-semibold text-foreground">Total geral</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -206,8 +207,16 @@ export async function BaseDeLeads() {
                       {dados.porAno[a][i] === null ? "—" : n(dados.porAno[a][i]!)}
                     </td>
                   ))}
+                  <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{n(dados.anos.reduce((s, a) => s + (dados.porAno[a][i] ?? 0), 0))}</td>
                 </tr>
               ))}
+              {dados.antesDe2018 ? (
+                <tr>
+                  <td className="py-1.5">Antes de 2018</td>
+                  <td colSpan={dados.anos.length} />
+                  <td className="px-2 py-1.5 text-right font-semibold tabular-nums">{n(dados.antesDe2018)}</td>
+                </tr>
+              ) : null}
               <tr className="font-semibold">
                 <td className="py-1.5">Total</td>
                 {dados.anos.map((a) => (
@@ -215,11 +224,12 @@ export async function BaseDeLeads() {
                     {n(dados.porAno[a].reduce<number>((s, v) => s + (v ?? 0), 0))}
                   </td>
                 ))}
+                <td className="px-2 py-1.5 text-right tabular-nums">{n(dados.total)}</td>
               </tr>
             </tbody>
           </table>
           <p className="text-xs text-muted-foreground">
-            Total geral na planilha: {n(dados.total)} leads{dados.semData ? `, dos quais ${n(dados.semData)} sem data` : ""}. Conta quem está na lista hoje: se contatos saem dela, meses antigos diminuem.
+            Conta quem está na lista hoje: se contatos saem dela, meses antigos diminuem.
           </p>
         </div>
       ) : null}

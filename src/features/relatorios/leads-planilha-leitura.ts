@@ -6,8 +6,8 @@ export interface LeadsDaPlanilha {
   anos: number[];
   /** Para cada ano, 12 posições (janeiro a dezembro); nulo = célula vazia. */
   porAno: Record<number, (number | null)[]>;
-  /** Contatos sem data de primeira conversão. */
-  semData: number;
+  /** Contatos de antes de 2018 (na planilha, a coluna sem ano com a nota "Menor que 2018"). */
+  antesDe2018: number;
   /** Total geral da tabela. */
   total: number;
 }
@@ -40,7 +40,7 @@ export function lerTabelaDeLeads(csv: string): LeadsDaPlanilha {
   const porAno: Record<number, (number | null)[]> = {};
   for (const c of colunas) porAno[c.ano] = Array<number | null>(12).fill(null);
   let achados = 0;
-  let semData = 0;
+  let antesDe2018 = 0;
   let total = 0;
   let totais: string[] | null = null;
   for (const l of linhas.slice(iAnos + 1)) {
@@ -54,7 +54,7 @@ export function lerTabelaDeLeads(csv: string): LeadsDaPlanilha {
       total = iTotal >= 0 ? inteiro(l[iTotal]) ?? 0 : 0;
       break;
     } else if (rotulo === "" && iTotal >= 0) {
-      semData += inteiro(l[iTotal]) ?? 0;
+      antesDe2018 += inteiro(l[iTotal]) ?? 0;
     }
   }
   if (achados !== 12 || !totais) throw new Error("a tabela não tem os 12 meses e o total geral");
@@ -62,5 +62,8 @@ export function lerTabelaDeLeads(csv: string): LeadsDaPlanilha {
     const soma = porAno[c.ano].reduce<number>((t, v) => t + (v ?? 0), 0);
     if (soma !== (inteiro(totais[c.i]) ?? 0)) throw new Error(`a soma de ${c.ano} não bate com o total da planilha`);
   }
-  return { anos: colunas.map((c) => c.ano).sort((a, b) => a - b), porAno, semData, total };
+  // O total geral tem de ser a soma dos anos mais os anteriores a 2018.
+  const somaGeral = Object.values(porAno).reduce((t, ms) => t + ms.reduce<number>((s, v) => s + (v ?? 0), 0), antesDe2018);
+  if (somaGeral !== total) throw new Error("o total geral não bate com a soma da tabela");
+  return { anos: colunas.map((c) => c.ano).sort((a, b) => a - b), porAno, antesDe2018, total };
 }
